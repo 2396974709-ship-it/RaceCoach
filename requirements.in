@@ -1,0 +1,10 @@
+# Python 运行与测试依赖的入口。修改后重新生成 requirements.lock。
+# FastAPI 提供本机接口，Uvicorn 启动服务，httpx2 负责读取高驰。
+fastapi
+uvicorn
+httpx2
+# MySQL 8 默认使用 caching_sha2_password，rsa 用于首次认证。
+PyMySQL[rsa]>=1.1.2,<2
+# pytest 用于开发验收，tzdata 为 Windows 提供日期查询所用的时区资料。
+pytest
+tzdata

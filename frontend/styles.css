@@ -1,0 +1,1814 @@
+/* 训练记录、问答、备赛计划和运动员档案共用的配色、布局和窄屏规则。 */
+:root {
+  color-scheme: light;
+  font-family: Inter, "Microsoft YaHei", system-ui, sans-serif;
+  color: #172a23;
+  background: #f3f5ef;
+  --ink: #172a23;
+  --muted: #526259;
+  --paper: #fcfdfa;
+  --line: #dbe3da;
+  --accent: #265643;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body, h1, h2, p, dl, dd {
+  margin: 0;
+}
+
+/* 保留 HTML 的隐藏状态，避免列表和分页的布局规则覆盖它。 */
+[hidden] {
+  display: none !important;
+}
+
+button, select, summary {
+  font: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.shell {
+  width: min(100%, 66rem);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 2.5rem);
+}
+
+.site-header {
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.header-inner,
+.sync-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.header-inner {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-block: 0.85rem;
+}
+
+.wordmark {
+  color: var(--ink);
+  font-size: 1.3rem;
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  text-decoration: none;
+}
+
+.primary-nav {
+  display: flex;
+  gap: 0.18rem;
+  margin-inline-end: auto;
+  margin-inline-start: clamp(0.35rem, 2vw, 1.35rem);
+}
+
+.primary-nav a {
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.55rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.primary-nav a:hover,
+.primary-nav a[aria-current="page"] {
+  color: var(--accent);
+  background: #eaf0e7;
+}
+
+.sync-button, .control-button, select {
+  min-height: 2.5rem;
+  padding: 0.46rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.sync-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 650;
+}
+
+.sync-button:hover:not(:disabled) {
+  background: #1d4737;
+}
+
+.control-button:hover:not(:disabled) {
+  border-color: #a8b8ab;
+  background: #f1f5ef;
+}
+
+button:disabled, select:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.sync-icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.sync-button[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* 同步中转动状态图标。按系统减弱动效设置关闭动画。 */
+.sync-button[aria-busy="true"] .sync-icon {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-button[aria-busy="true"] .sync-icon { animation: none; }
+}
+
+.account-menu {
+  position: relative;
+}
+
+.account-menu > summary {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  gap: 0.5rem;
+}
+
+.account-menu > summary::-webkit-details-marker,
+.activity > summary::-webkit-details-marker {
+  display: none;
+}
+
+.account-menu > summary::after,
+.activity > summary::after {
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: none;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  content: "";
+  transform: translateY(-2px) rotate(45deg);
+}
+
+details[open] > summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+/* 账号表单位于账号按钮下方，打开时不挤动训练列表。 */
+.connection-form {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(100% + 0.4rem);
+  inset-inline-end: 0;
+  width: 13rem;
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--paper);
+  box-shadow: 0 8px 26px #172a231c;
+}
+
+.connection-form label {
+  display: grid;
+  gap: 0.3rem;
+}
+
+main.shell {
+  padding-block: clamp(1.7rem, 4vw, 3.3rem) 2rem;
+}
+
+h1 {
+  width: fit-content;
+  font-size: clamp(2.05rem, 4.5vw, 3.25rem);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+}
+
+.records-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+/* 状态和体能入口并排。窄屏或同步提示较长时，允许自然换行。 */
+.connection-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin-block: 0.8rem 1.4rem;
+}
+
+.sync-state {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  flex: 1 1 17rem;
+  line-height: 1.55;
+  font-size: 0.88rem;
+}
+
+.state-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: none;
+  border-radius: 50%;
+  background: #7b897d;
+}
+
+.sync-state[data-state="running"] .state-dot {
+  background: #aa732a;
+}
+
+.sync-state[data-state="connected"] .state-dot,
+.sync-state[data-state="done"] .state-dot {
+  background: #3d7756;
+}
+
+.state-title {
+  font-weight: 650;
+}
+
+.state-detail, .records-empty, .runtime, label {
+  color: var(--muted);
+}
+
+.state-detail:empty {
+  display: none;
+}
+
+/* 体能弹窗限制为视口内大小，内容较长时在弹窗内滚动。 */
+.fitness-dialog {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 16px 48px #172a2333;
+}
+
+.fitness-dialog::backdrop {
+  background: #16282166;
+}
+
+.fitness-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.fitness-header h2 {
+  font-size: 1.35rem;
+}
+
+.fitness-content {
+  display: grid;
+  gap: 1rem;
+}
+
+.fitness-content h3 {
+  margin: 0 0 0.45rem;
+  font-size: 0.95rem;
+}
+
+.fitness-threshold {
+  padding: 0.85rem 1rem;
+  border-radius: 0.6rem;
+  background: #eef4ec;
+}
+
+.fitness-threshold p {
+  color: var(--accent);
+  font-size: 1.3rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.fitness-note {
+  color: var(--muted);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.fitness-note:empty {
+  display: none;
+}
+
+.fitness-zones > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.4rem;
+}
+
+/* 数字列对齐，配速的换算说明另起一行。 */
+.fitness-predictions {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.fitness-predictions :is(th, td) {
+  padding: 0.45rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.fitness-predictions small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.records {
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: var(--paper);
+  box-shadow: 0 4px 18px #172a2308;
+}
+
+/* 旧的浏览器草稿保留恢复入口，正式记录在当天的训练列表中。 */
+.manual-records {
+  margin-bottom: 0.8rem;
+}
+
+.manual-records > header,
+.manual-records li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.85rem 1.2rem;
+}
+
+.manual-records ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manual-records li {
+  border-top: 1px solid var(--line);
+}
+
+.manual-records li > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.manual-records h2,
+.coros-records-heading {
+  font-size: 1rem;
+}
+
+.coros-records-heading {
+  padding: 1rem 1.2rem 0;
+}
+
+.combined-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+/* 只有当前正在多选的时段显示复选框。 */
+.activity-period:not([data-selecting="true"]) .combine-picker {
+  display: none;
+}
+
+.activity-period[data-selecting="true"] .activity:has(.combine-picker input:checked) > summary {
+  background: #e7f0e7;
+  border-radius: 0.48rem;
+}
+
+.activity-period[data-selecting="true"] .activity:has(.combine-picker) > summary::after {
+  visibility: hidden;
+}
+
+.combine-picker {
+  display: grid;
+  place-items: center;
+  padding-inline: 0.25rem;
+}
+
+.intake-dialog.combined-dialog {
+  width: min(48rem, calc(100% - 1.4rem));
+}
+
+/* 每一步只展示它所需的内容，分段和批量工具可以按需展开。 */
+.combined-step {
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+#combined-note {
+  margin: 0 0 0.8rem;
+}
+
+#combined-body,
+.combined-list,
+.combined-results {
+  display: grid;
+  gap: 0.55rem;
+}
+
+#combined-body > button {
+  justify-self: start;
+}
+
+.combined-list,
+.combined-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.combined-source,
+.combined-overview,
+#combined-body > .combined-disclosure {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+}
+
+.combined-source h3,
+.combined-part h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.combined-source .intake-note,
+.combined-part .intake-note {
+  margin: 0.23rem 0;
+}
+
+.combined-source > .combined-list,
+.combined-part .intake-fields,
+.combined-source > button {
+  margin-top: 0.5rem;
+}
+
+.combined-part {
+  padding: 0.6rem 0 0.2rem;
+  border-top: 1px solid var(--line);
+}
+
+.combined-disclosure > summary {
+  padding-block: 0.25rem;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+
+.combined-disclosure[open] > :not(summary) {
+  margin-block: 0.5rem 0;
+}
+
+.combined-controls label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.combined-gap {
+  padding: 0.3rem 0.65rem;
+  border-inline-start: 2px solid var(--accent);
+}
+
+.combined-overview {
+  margin: 0;
+  background: #edf1ea;
+  font-weight: 650;
+  line-height: 1.6;
+}
+
+.combined-results > li {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.87rem;
+  line-height: 1.5;
+}
+
+.activity-summary-name {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.combined-record {
+  display: grid;
+  justify-items: start;
+}
+
+.day-sync {
+  display: block;
+  padding-inline: 0;
+  font-size: 0.76rem;
+}
+
+.combined-controls input,
+.combined-controls select {
+  min-height: 2.5rem;
+  max-width: 100%;
+  padding-inline: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  font: inherit;
+}
+
+.period-selection-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.manual-feedback {
+  margin-bottom: 0.8rem;
+  color: var(--accent);
+  font-size: 0.83rem;
+}
+
+.manual-feedback:empty {
+  display: none;
+}
+
+.record-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 10rem));
+  gap: 0.6rem;
+  padding: 0.9rem 1.2rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.record-filters label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+}
+
+.record-filters select {
+  width: 100%;
+}
+
+.records-empty {
+  padding: 1.5rem 1.2rem;
+  line-height: 1.6;
+}
+
+/* 宽屏左侧留给当天日期，同一天的所有活动依次排列在右侧。 */
+.activity-day {
+  display: grid;
+  grid-template-columns: 8.25rem minmax(0, 1fr);
+  gap: 0 0.9rem;
+  padding: 0.55rem 1.2rem;
+}
+
+.activity-day + .activity-day {
+  border-top: 1px solid var(--line);
+}
+
+.activity-day h2 {
+  align-self: start;
+  padding: 0.52rem 0;
+  font-size: 1rem;
+  font-weight: 680;
+  line-height: 1.35;
+}
+
+.activity-day h2 span {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 450;
+}
+
+.activity-periods {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.activity-period + .activity-period {
+  margin-top: 0.6rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--line);
+}
+
+.activity-period > header,
+.period-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+}
+
+.activity-period > header {
+  min-height: 2.5rem;
+  padding: 0.15rem 0.45rem 0;
+}
+
+.activity-period h3 {
+  margin: 0 auto 0 0;
+  font-size: 0.86rem;
+  font-weight: 680;
+  color: var(--muted);
+}
+
+.period-actions > button {
+  min-height: 2rem;
+  padding: 0.28rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.activity {
+  min-width: 0;
+}
+
+.activity + .activity {
+  border-top: 1px solid #e8eee6;
+}
+
+/* 折叠行由活动名称、主要数值和进入明细的箭头组成。 */
+.activity summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.6rem 0.85rem;
+  min-height: 3.35rem;
+  padding: 0.62rem 0.7rem;
+  border-radius: 0.5rem;
+  list-style: none;
+}
+
+.activity summary:hover {
+  background: #f0f4ee;
+}
+
+.activity-name {
+  font-size: 0.96rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.activity-measurements {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 展开的明细按剩余宽度排列，空间不足时自然换行。 */
+.activity dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr));
+  gap: 0.8rem 0.6rem;
+  margin: 0.15rem 0.7rem 0.65rem;
+  padding: 0.85rem;
+  border-radius: 0.5rem;
+  background: #eef3eb;
+}
+
+.activity dt {
+  margin-bottom: 0.3rem;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.activity dd {
+  font-size: 0.94rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 分圈很多时只滚动表格，弹窗标题、方案选择和表头保持可见。 */
+.intake-dialog.laps-dialog {
+  width: min(44rem, calc(100% - 1.4rem));
+}
+
+#activity-laps-status {
+  margin: 0 0 0.55rem;
+}
+
+#activity-laps-status:empty {
+  display: none;
+}
+
+.lap-options {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+}
+
+.lap-options label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.83rem;
+}
+
+.activity-lap-table {
+  max-height: min(28rem, 58dvh);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.activity-lap-table table {
+  width: 100%;
+  border-spacing: 0;
+  font-size: 0.83rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-lap-table :is(th, td) {
+  padding: 0.5rem 0.65rem;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.activity-lap-table th {
+  position: sticky;
+  top: 0;
+  color: var(--muted);
+  background: #eef3eb;
+}
+
+/* 补录入口跟随活动明细，保留现有列表的紧凑布局。 */
+.activity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.7rem 0.6rem;
+}
+
+/* 手动训练没有设备起止时刻，活动名称和操作集中在同一行。 */
+.manual-activity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 0.9rem;
+  padding: 0.62rem 0.7rem;
+}
+
+.manual-activity .activity-measurements:empty {
+  display: none;
+}
+
+.manual-row-actions {
+  padding: 0;
+}
+
+.intake-dialog {
+  width: min(40rem, calc(100% - 1.4rem));
+  max-height: calc(100dvh - 1.4rem);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 16px 48px #172a2333;
+}
+
+.intake-dialog::backdrop {
+  background: #16282166;
+}
+
+/* 小屏换行展示周次和统计卡。明细留在弹窗滚动区内。 */
+.intake-dialog.load-dialog {
+  width: min(52rem, calc(100% - 1.4rem));
+}
+
+.load-week {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+}
+
+.load-week p {
+  font-size: 0.87rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#load-status:empty {
+  display: none;
+}
+
+.load-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.65rem;
+  margin: 0 0 0.85rem;
+}
+
+.load-summary > div {
+  padding: 0.68rem 0.8rem;
+  border-radius: 0.55rem;
+  background: #eef3eb;
+}
+
+.load-summary dt,
+.load-summary p {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.load-summary dd {
+  margin: 0.18rem 0;
+  font-size: 1.35rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 估算作为独立数字显示，保留正式跑量和当前已展开的逐课明细。 */
+.load-estimate {
+  display: grid;
+  justify-items: start;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+}
+
+.load-estimate-value {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  font-size: 0.84rem;
+}
+
+.load-estimate-value p:first-child {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+#load-content:not([data-show-estimate="true"]) .load-estimate-source {
+  display: none;
+}
+
+.load-details,
+.load-sessions {
+  margin-top: 0.65rem;
+}
+
+.load-details {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+}
+
+.load-details summary {
+  cursor: pointer;
+  font-size: 0.89rem;
+  font-weight: 650;
+}
+
+.load-details p {
+  padding-top: 0.36rem;
+  color: var(--muted);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.intake-form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 1.6rem);
+}
+
+.intake-header,
+.intake-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  padding: 0.9rem clamp(0.85rem, 3vw, 1.4rem);
+}
+
+.intake-header {
+  border-bottom: 1px solid var(--line);
+}
+
+.intake-header h2 {
+  margin-bottom: 0.25rem;
+  font-size: 1.3rem;
+}
+
+/* 只滚动表单内容，窄屏也随时看得到确认按钮。 */
+.intake-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem clamp(0.85rem, 3vw, 1.4rem);
+}
+
+.intake-purpose {
+  margin-bottom: 0.8rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.manual-basics {
+  display: grid;
+  gap: 0.55rem;
+  margin-bottom: 0.8rem;
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+}
+
+.intake-types {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.3rem;
+  padding: 0.25rem;
+  border-radius: 0.65rem;
+  background: #edf1ea;
+}
+
+.intake-types button {
+  min-height: 2.35rem;
+  padding: 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  color: var(--muted);
+  background: transparent;
+  font-size: 0.9rem;
+}
+
+.intake-types button[aria-pressed="true"] {
+  border-color: var(--line);
+  color: var(--accent);
+  background: var(--paper);
+  font-weight: 650;
+}
+
+.intake-entries,
+.intake-card {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.intake-entries {
+  margin-block: 0.95rem;
+}
+
+.intake-entries > button {
+  justify-self: start;
+}
+
+.intake-card,
+.intake-effort,
+.intake-extra {
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+}
+
+.intake-card header,
+.intake-footer > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.intake-entries > h3,
+.intake-card h3,
+.intake-preview h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* 数字控件和下拉选项共用栅格，空间不足时自动折行。 */
+.intake-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25rem), 1fr));
+  gap: 0.65rem;
+}
+
+.intake-fields label,
+.intake-entries > label {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+
+.intake-fields :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+
+.intake-fields input {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+}
+
+.intake-effort summary,
+.intake-extra summary {
+  font-weight: 650;
+}
+
+.intake-effort summary span,
+.intake-extra summary span {
+  margin-inline-start: 0.35rem;
+  color: var(--muted);
+  font-size: 0.81rem;
+  font-weight: 400;
+}
+
+.intake-effort > .intake-fields {
+  margin-block: 0.75rem 0.5rem;
+}
+
+/* 混合课的其他内容另放一处，主表单始终显示上方所选的训练类型。 */
+.intake-extra {
+  margin-bottom: 0.8rem;
+}
+
+#intake-extra-entries > .intake-entries {
+  margin: 0.75rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.intake-laps > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.45rem;
+  margin-block: 0.6rem;
+  font-size: 0.83rem;
+}
+
+.intake-note,
+.intake-error {
+  color: var(--muted);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.intake-error {
+  margin-top: 0.65rem;
+  color: #8a3427;
+}
+
+.intake-error:empty {
+  display: none;
+}
+
+.intake-preview ul {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0.65rem 0 0;
+  padding-inline-start: 1.2rem;
+  line-height: 1.6;
+}
+
+.intake-footer {
+  border-top: 1px solid var(--line);
+}
+
+.intake-footer > div {
+  margin-inline-start: auto;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.runtime:not(:empty) {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  margin-top: 0.7rem;
+  font-size: 0.83rem;
+}
+
+.retry-button {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* 窄屏把日期移到活动上方，避免列表横向滚动。 */
+@media (max-width: 34rem) {
+  .manual-records > header,
+  .manual-records li,
+  .coros-records-heading {
+    padding-inline: 0.85rem;
+  }
+
+  .record-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 0.85rem;
+  }
+
+  .activity-day {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0.85rem;
+  }
+
+  .activity-day h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  .activity-day h2 span {
+    margin: 0;
+  }
+
+  .activity-periods {
+    grid-column: 1;
+  }
+
+  .activity summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.7rem;
+    padding-inline: 0.45rem;
+  }
+
+  .activity summary::after {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .activity-measurements:empty {
+    display: none;
+  }
+
+  .activity dl {
+    margin-inline: 0.45rem;
+  }
+}
+
+/* 窄屏账号按钮可能换到左侧，表单从按钮左边开始，避免伸出视口。 */
+@media (max-width: 28rem) {
+  .account-menu .connection-form {
+    inset-inline: 0 auto;
+  }
+}
+
+/* 问答区单独滚动，让输入区始终留在可操作的位置。 */
+/* 导航在手机上会换行。让问答页使用页头下方的实际剩余高度。 */
+body:has(#coach-page:not([hidden])) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+main.shell.coach-page {
+  width: min(100%, 56rem);
+  height: 100%;
+  min-height: 24rem;
+  padding-block: clamp(0.65rem, 3vw, 1.7rem);
+}
+
+/* 窄屏也保留新建、切换和删除。长标题只占剩余宽度。 */
+.chat-history {
+  display: flex;
+  gap: .75rem;
+  align-items: center;
+  padding: .7rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.chat-history select { flex: 1; min-width: 0; width: 0; text-overflow: ellipsis; }
+.chat-history button { white-space: nowrap; }
+#chat-delete { color: #9b3930; }
+#chat-earlier { align-self: center; }
+.coach-frame {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.3rem;
+  background: var(--paper);
+  box-shadow: 0 9px 34px #2446350c;
+}
+
+.coach-conversation {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: clamp(0.9rem, 4vw, 2.5rem);
+  scrollbar-gutter: stable;
+}
+
+.coach-conversation:focus-visible {
+  outline-offset: -3px;
+}
+
+.coach-intro {
+  margin-block: auto;
+  padding: 0.8rem 0;
+  text-align: center;
+}
+
+.coach-intro h1 {
+  width: auto;
+}
+
+.coach-intro p {
+  margin-top: 0.85rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.coach-frame[data-has-messages="true"] .coach-intro {
+  margin: 0 0 1.3rem;
+  padding: 0;
+  text-align: start;
+}
+
+.coach-frame[data-has-messages="true"] .coach-intro h1 {
+  font-size: 1.25rem;
+  letter-spacing: 0;
+}
+
+.coach-frame[data-has-messages="true"] .coach-intro p {
+  display: none;
+}
+
+.coach-messages {
+  display: grid;
+  gap: 1.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coach-message {
+  justify-self: start;
+  width: min(100%, 42rem);
+  min-width: 0;
+}
+
+.coach-message--user {
+  justify-self: end;
+  width: fit-content;
+  max-width: 86%;
+}
+
+.coach-speaker {
+  margin-bottom: 0.4rem;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.coach-message--user .coach-speaker {
+  text-align: end;
+}
+
+.coach-message--user .coach-message-body {
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.95rem 0.95rem 0.2rem 0.95rem;
+  background: #e7efe4;
+}
+
+.coach-message-body {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+
+/* 刷新后续接选课时，在当前回答下方核对原问题。 */
+.coach-message-body textarea {
+  display: block;
+  width: 100%;
+  margin: 0.65rem 0;
+  padding: 0.7rem;
+  border: 1px solid var(--line, #cbd8cc);
+  border-radius: 0.65rem;
+  resize: vertical;
+  color: inherit;
+  font: inherit;
+}
+
+.coach-copy {
+  white-space: pre-wrap;
+}
+
+.coach-status,
+.coach-model,
+.coach-keys {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+/* 候选训练逐行显示，手机上允许时间和距离自然换行。 */
+.coach-choice {
+  display: block;
+  margin-top: 0.45rem;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+.coach-retry {
+  margin-top: 0.55rem;
+}
+
+.coach-missing {
+  margin: 0.55rem 0 0;
+  padding-inline-start: 1.25rem;
+}
+
+.coach-sources {
+  margin-top: 0.9rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.87rem;
+}
+
+.coach-source-label {
+  margin-bottom: 0.35rem;
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.coach-sources summary,
+.coach-source-title {
+  min-height: 2.15rem;
+  padding-block: 0.35rem;
+  color: var(--accent);
+}
+
+.coach-sources details /* 刷新后续接选课时，在当前回答下方核对原问题。 */
+.coach-message-body textarea {
+  display: block;
+  width: 100%;
+  margin: 0.65rem 0;
+  padding: 0.7rem;
+  border: 1px solid var(--line, #cbd8cc);
+  border-radius: 0.65rem;
+  resize: vertical;
+  color: inherit;
+  font: inherit;
+}
+
+.coach-copy {
+  margin: 0.15rem 0 0.6rem;
+  padding: 0.55rem 0.8rem;
+  border-inline-start: 2px solid #a4bba5;
+  background: #f3f6f1;
+}
+
+.coach-model {
+  margin-top: 0.7rem;
+}
+
+/* 输入区保留单个主要操作，文字变长时输入框可在内部滚动。 */
+.coach-form {
+  padding: 0 clamp(0.75rem, 3.5vw, 2rem) 0.85rem;
+}
+
+/* 提交前始终显示接收方，窄屏时按钮换行。 */
+.coach-policy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.45rem 0.15rem;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.coach-policy span { flex: 1 1 13rem; overflow-wrap: anywhere; }
+.coach-policy button {
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0.4rem 0;
+}
+
+.coach-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.55rem;
+  padding: 0.55rem;
+  border: 1px solid #c9d7cb;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.coach-composer:focus-within {
+  border-color: var(--accent);
+}
+
+.coach-composer textarea {
+  width: 100%;
+  min-height: 3rem;
+  max-height: 9rem;
+  padding: 0.55rem 0.5rem;
+  resize: none;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.55;
+}
+
+.coach-composer textarea::placeholder {
+  color: var(--muted);
+}
+
+.coach-send {
+  min-height: 2.7rem;
+  justify-content: center;
+  padding-inline: 0.9rem;
+  border-radius: 0.65rem;
+  white-space: nowrap;
+}
+
+.coach-keys {
+  margin-top: 0.5rem;
+  text-align: center;
+}
+
+@media (max-width: 34rem) {
+  .primary-nav { margin-inline: auto 0; }
+  .sync-actions { flex-basis: auto; }
+  .account-menu .connection-form { inset-inline: auto 0; }
+  main.shell.coach-page { padding-inline: 0.6rem; }
+  .coach-frame { border-radius: 0.9rem; }
+}
+
+/* 档案按使用频率分区。成绩与时间表使用等宽数字，便于逐行比较。 */
+#profile-status:not(:empty) { margin-top: 1rem; color: var(--accent); }
+#profile-content {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.45rem;
+  font-variant-numeric: tabular-nums;
+}
+.athlete-card {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  border-radius: 1rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.athlete-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.athlete-card h2 { font-size: 1.18rem; }
+.athlete-card dl {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+}
+.athlete-card dt, .athlete-result small, .athlete-week, .athlete-card p, #profile-fields p {
+  font-size: 0.86rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.athlete-card dd { margin-top: 0.3rem; font-weight: 600; }
+.athlete-overview {
+  color: white;
+  background: repeating-radial-gradient(circle at 110% 178%, transparent 0 14px, #d6f39918 15px 16px, transparent 17px 23px)
+    right bottom / 24% 100% no-repeat, #204c3c;
+  border: none;
+}
+.athlete-overview dl { grid-template-columns: 1.3fr 1.3fr repeat(4, 1fr); }
+.athlete-overview dt, .athlete-overview p { color: #d1e6db; }
+.athlete-overview p { border-top: 1px solid #ffffff30; margin-top: 1.2rem; padding-top: 0.8rem; }
+.athlete-overview button:focus-visible { outline-color: white; }
+.athlete-tabs, .athlete-venues { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.athlete-tabs button, .athlete-day button {
+  color: var(--accent);
+  background: transparent;
+  border: none;
+  font-size: 0.9rem;
+  border-radius: 0.55rem;
+  padding: 0.55rem 0.8rem;
+}
+.athlete-tabs button:hover, .athlete-day button:hover { background: #edf2ea; }
+.athlete-tabs button[aria-pressed="true"] { background: var(--accent); color: white; }
+#special-filter { display: block; margin-top: 1rem; font-size: 0.9rem; }
+.athlete-empty { margin-block: 1rem; }
+.athlete-result, .athlete-strength { border-top: 1px solid var(--line); margin-top: 0.8rem; }
+.athlete-result summary, .athlete-line {
+  display: grid;
+  grid-template-columns: 1.2fr repeat(2, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.94rem;
+  padding-block: 0.85rem;
+}
+.athlete-result small { display: block; }
+.athlete-result summary span:last-child { color: var(--accent); font-size: 0.86rem; }
+.athlete-result[open] summary, .athlete-strength summary:hover { color: var(--accent); }
+.athlete-line { grid-template-columns: 1fr auto auto; padding: 0.55rem; background: #f2f6ef; }
+.athlete-strength summary { font-size: 0.94rem; font-weight: 600; padding-top: 1rem; }
+#strength-summary { margin-block: 0.8rem; }
+.athlete-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.4rem;
+  margin-bottom: 1.2rem;
+}
+.athlete-week div { text-align: center; padding: 0.65rem 0.15rem; border-radius: 0.6rem; background: #f1f4ef; }
+.athlete-week .available { background: #e4f0dc; color: var(--accent); }
+.athlete-week strong, .athlete-week span { display: block; }
+
+/* 档案编辑沿用训练表单的对话框、滚动区域和固定操作栏。 */
+#profile-fields > * + * { margin-top: 0.9rem; }
+#profile-fields h3 { font-size: 1rem; margin: 1.25rem 0 0; }
+#profile-fields h3:first-child { margin-top: 0; }
+#profile-fields .athlete-check, .athlete-venues label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+#profile-fields input[type="checkbox"] { width: 1rem; height: 1rem; min-height: 0; accent-color: var(--accent); }
+.athlete-venues label { background: #eff4ec; border-radius: 0.5rem; padding: 0.5rem; }
+.athlete-day {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+.athlete-slot { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 0.35rem; align-items: center; margin-bottom: 0.45rem; }
+.athlete-slot input { font: inherit; width: 100%; min-width: 0; border: 1px solid var(--line); padding: 0.4rem; border-radius: 0.5rem; }
+#profile-error, #profile-remove { color: #973c2e; }
+@media (max-width: 49rem) {
+  .athlete-overview dl { grid-template-columns: repeat(3, 1fr); }
+  .athlete-week { grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); }
+  #preferences-summary, .athlete-result summary { grid-template-columns: repeat(2, 1fr); }
+  .athlete-result summary span:last-child { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 36rem) {
+  .primary-nav { margin-inline: 0; flex-wrap: wrap; }
+  .primary-nav a { padding-inline: 0.45rem; }
+  .athlete-overview dl { grid-template-columns: repeat(2, 1fr); }
+  .athlete-tabs { gap: 0; justify-content: space-between; }
+  .athlete-tabs button { padding-inline: 0.38rem; font-size: 0.83rem; }
+  .athlete-day { grid-template-columns: auto 1fr; }
+  .athlete-day > div:not(:empty) { grid-column: 1 / -1; }
+  .athlete-day > div:empty { display: none; }
+  .athlete-slot button, .athlete-slot input { padding-inline: 0.15rem; }
+}
+
+/* 排课提示只引导补充档案，不阻挡原有训练、问答和保存。 */
+.plan-check { padding-block: 1rem; }
+.plan-check h2 { font-size: 1rem; }
+.plan-check p, #ability-guide p { margin-top: 0.4rem; }
+#plan-gaps { display: flex; flex-wrap: wrap; column-gap: 1rem; }
+#plan-gaps button {
+  background: transparent;
+  color: var(--accent);
+  padding: 0.55rem 0 0;
+  border: none;
+  text-align: left;
+  font-size: 0.89rem;
+  font-weight: 600;
+}
+#plan-gaps button:hover { text-decoration: underline; }
+#ability-guide { margin-bottom: 1rem; background: #eff4ec; border-radius: 0.65rem; padding: 0.8rem; }
+#ability-guide summary { color: var(--accent); font-size: 0.92rem; font-weight: 600; }
+#ability-guide .athlete-tabs { margin-top: 0.6rem; align-items: center; justify-content: flex-start; gap: 0.45rem; }
+#ability-guide button { background: var(--paper); border: 1px solid var(--line); }
+#ability-guide a { color: var(--accent); font-size: 0.88rem; }
+.athlete-line small { display: block; color: var(--muted); }
+.result-note { margin-block: 0.9rem 0.45rem; }
+
+/* 备赛计划：一张卡列出同一目标的各场比赛。时间与成绩分列，避免混淆。 */
+.goal-intro, .goal-footnote, #goals-status:not(:empty) {
+  margin-top: 0.85rem;
+  font-size: 0.94rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+#goals-content { margin-top: 1.4rem; }
+
+/* 窄屏下同步按钮换行，长出处和阶段目标留在卡片内。 */
+.sync-actions { flex-wrap: wrap; }
+#goals-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.7rem;
+  padding-block: clamp(2.6rem, 9vw, 5.5rem);
+}
+#goals-empty svg, .goal-footnote a, #goals-history summary { color: var(--accent); }
+#goals-empty button { margin-top: 0.65rem; }
+#goals-history { margin-top: 1.3rem; }
+#goals-history summary { font-weight: 600; }
+.goal-footnote { text-align: center; font-size: 0.85rem; }
+.goal-card { margin-block: 1rem; font-variant-numeric: tabular-nums; }
+.goal-card header { justify-content: flex-start; gap: 0.8rem; }
+.goal-card header div { margin-right: auto; }
+.goal-card ol { margin: 0; padding: 0; }
+.race-line {
+  display: grid;
+  grid-template-columns: 1fr 0.85fr 1.4fr 1.4fr 5.2rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.95rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+.race-line:last-child { padding-bottom: 0; }
+.race-line strong { color: var(--ink); }
+.race-countdown, .race-badge {
+  color: var(--accent);
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.55rem;
+  background: #e5f1de;
+  justify-self: end;
+}
+.race-countdown { background: #204c3c; color: white; }
+.pending_qualification .race-badge, .goal-card .goal-warning { color: #7f500e; background: #fff3d9; }
+.goal-card .goal-warning { margin-top: 0.9rem; border-radius: 0.5rem; padding: 0.55rem 0.75rem; }
+.withdrawn .race-badge, .completed .race-badge { color: var(--muted); background: #edf1ea; }
+.withdrawn strong { color: var(--muted); text-decoration: line-through; }
+#goal-dialog { width: min(43rem, calc(100% - 1.4rem)); }
+.race-editor {
+  display: grid;
+  gap: 0.8rem;
+  padding: 0.95rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+}
+.race-editor header { display: flex; align-items: center; justify-content: space-between; }
+.race-editor header button, #goal-withdraw {
+  min-width: 2rem;
+  min-height: 2rem;
+  border-radius: 0.4rem;
+  border: none;
+  font-size: 0.88rem;
+  color: var(--accent);
+  background: #edf2e9;
+}
+.race-editor header button:hover:not(:disabled) { background: #dcebd4; }
+.race-editor button[data-action="remove"], #goal-withdraw { color: #953d2b; background: transparent; }
+.race-editor.is-withdrawn { background: #f3f5ef; }
+#goal-primary { margin-top: 1rem; }
+#goal-withdraw { display: block; margin: 1rem auto 0; }
+#goal-error { margin: 0; flex: 1 1 12rem; }
+@media (max-width: 44rem) {
+  .race-line { grid-template-columns: auto 1fr auto; font-size: 0.86rem; }
+  .race-line strong { grid-row: 1; grid-column: 1 / 3; }
+  .race-line .race-badge { grid-row: 1; grid-column: 3; }
+  .race-line span:nth-child(4) { text-align: right; }
+}
+@media (max-width: 34rem) {
+  .primary-nav { order: 3; width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); }
+  .primary-nav a { font-size: clamp(0.75rem, 3.6vw, 0.9rem); text-align: center; padding-inline: 0; }
+  .race-editor { padding: 0.68rem; }
+  .race-editor .intake-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+  .race-editor .intake-fields label:nth-child(3) { grid-column: 1/-1; }
+  .race-editor .intake-fields :is(input,select) { padding-inline: 0.32rem; font-size: 0.82rem; }
+  .goal-card header { gap: 0.5rem; }
+  .goal-card header div { flex-basis: 100%; }
+  .goal-card header button { margin-left: auto; }
+}
+@media (max-width: 26rem) {
+  .race-line { grid-template-columns: 1fr auto; }
+  .race-line strong { grid-column: 1; }
+  .race-line .race-badge { grid-column: 2; }
+  .race-line span:nth-child(4) { grid-column: 1/-1; text-align: left; }
+}
+
+/* 训练计划入口沿用全站深绿。弧线模拟跑道，与正文和操作分层。 */
+#plan-panel { margin-bottom: 2rem; overflow-wrap: anywhere; }
+.plan-banner, .plan-controls, .plan-overview, .plan-weeks {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .85rem;
+}
+.plan-banner {
+  background: radial-gradient(ellipse 20rem 13rem at 72% 155%, transparent 65%, #c6ebb22b 65.5%, transparent 66%,
+    transparent 71%, #c6ebb22b 71.5%, transparent 72%, transparent 77%, #c6ebb22b 77.5%, transparent 78%),
+    linear-gradient(115deg,#163d32,#2b6048);
+  color: white; padding: clamp(1.25rem,3vw,2rem); border-radius: 1.1rem;
+}
+.plan-banner h2 { font-size: 1.5rem; margin-bottom: .5rem; }
+.plan-banner p { font-size: .94rem; color: #deeee1; line-height: 1.7; }
+.plan-controls { gap: .65rem; min-width: 0; }
+#plan-choice { color: white; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; font-size: .9rem; }
+#plan-start:disabled { opacity: .76; }
+#plan-start { background: #ddf3a9; color: #163d32; border: 0; min-height: 2.7rem; padding-inline: 1.2rem; justify-content: center; }
+#plan-start:hover:not(:disabled) { background: #ecffc4; }
+.plan-banner :focus-visible { outline-color: white; }
+#plan-confirm { width: min(29rem,92vw); border: 0; border-radius: 1.1rem; color: var(--ink); padding: 1.6rem; background: var(--paper); }
+#plan-confirm::backdrop { background: #142a235e; }
+#plan-confirm form { display: grid; gap: 1rem; }
+#plan-confirm p, #plan-result p, #plan-result small { color: var(--muted); line-height: 1.7; font-size: .93rem; }
+#plan-confirm .plan-controls { justify-content: flex-end; }
+#plan-status:not(:empty), #plan-result .plan-notice { margin-top: .8rem; padding: .8rem 1rem; color: #714913; background: #fff2db; border-radius: .7rem; }
+/* 未通过的草稿没有逐日课表，使用独立提示色，文字在小屏内换行。 */
+#plan-result[data-state="needs_review"] { border-left: .3rem solid #ae7417; }
+#plan-result[data-state="incomplete"] { border-left: .3rem solid #a74733; }
+#plan-result ul { padding-left: 1.25rem; line-height: 1.7; overflow-wrap: anywhere; }
+#plan-result small { color: var(--muted); }
+.plan-reminders { margin: .8rem 0; }
+#plan-status.working { background: #e3efdf; color: var(--accent); }
+#plan-result { background: var(--paper); padding: clamp(1rem,3vw,1.6rem); border: 1px solid var(--line); border-radius: 1rem; margin-top: .75rem; }
+#plan-result summary { color: var(--accent); line-height: 1.65; font-weight: 600; }
+#plan-result h3 { font-size: 1.08rem; margin: 1.15rem 0 .3rem; }
+#plan-result .plan-ref { margin-top: .6rem; font-size: .83rem; }
+.plan-phases, .plan-basis { margin: .75rem 0 1rem; font-size: .92rem; }
+.plan-phases strong { display: block; margin: 1rem 0 .3rem; }
+.plan-weeks { border-top: 1px solid var(--line); padding-top: 1rem; }
+.plan-row { display: grid; grid-template-columns: 7rem 1fr; align-items: baseline; gap: .4rem; padding: .95rem 0; border-top: 1px solid var(--line); }
+.plan-row time, .plan-row span { font-size: .92rem; color: var(--muted); }
+.plan-row.race span, .plan-row.reserved span { color: #825709; font-weight: 650; }
+.plan-row small { grid-column: 2; font-weight: 400; }
+.plan-row summary small { float: right; margin-left: .5rem; }
+.plan-row details[open] summary { margin-bottom: .75rem; }
+.plan-row ol { background: #eef4e9; padding: .9rem 1rem .9rem 2.4rem; border-radius: .75rem; margin: .7rem 0; }
+.plan-row li + li { margin-top: .65rem; }
+#goals-subtitle { font-size: 1.25rem; }
+#goals-content .goal-intro { margin: .4rem 0 1rem; }
+@media (max-width: 680px) {
+  .plan-banner .plan-controls, #plan-choice, #plan-start { width: 100%; }
+  #plan-focus { min-width: 0; flex: 1; }
+  .plan-row { grid-template-columns: 1fr; }
+  .plan-row small { grid-column: 1; }
+  .plan-row summary small { display: block; float: none; margin: .2rem 0 0; }
+  .plan-weeks { gap: .4rem; }
+  .plan-weeks select { width: 100%; order: -1; }
+  .plan-weeks button { flex: 1; }
+}

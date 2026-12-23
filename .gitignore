@@ -1,0 +1,34 @@
+# 本机配置、授权和运动员数据
+.env
+.env.*
+!.env.example
+*.ini
+!mysql.example.ini
+!pytest.ini
+/data/
+/evaluations/
+*.log
+*.pem
+*.key
+*.sqlite*
+*.db
+*.sql
+!racecoach/**/*.sql
+# 个人资料与模型权重
+*.epub
+*.pdf
+*.fit
+*.gpx
+*.onnx
+*.zip
+# 环境和构建产物
+.venv/
+.cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+frontend/dist/
+.vscode/
+.idea/
+.DS_Store

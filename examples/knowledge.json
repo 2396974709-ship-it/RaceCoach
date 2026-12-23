@@ -1,0 +1,19 @@
+{
+  "source_key": "racecoach-public-sample",
+  "title": "RaceCoach 示例手册",
+  "metadata": {
+    "schema_version": 1,
+    "allow_display": true,
+    "allow_model": false,
+    "purposes": ["knowledge"]
+  },
+  "chunks": [
+    {
+      "heading": "分圈记录",
+      "locator": "第一节",
+      "content": "分圈记录用于区分同一次活动中的不同段落。查看分圈时，可以对照每圈的距离和用时。",
+      "applicable_events": [800, 1500],
+      "evidence_status": "verified"
+    }
+  ]
+}

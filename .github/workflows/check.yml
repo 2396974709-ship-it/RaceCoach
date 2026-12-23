@@ -1,0 +1,24 @@
+# 使用公开样例之外的纯单元测试，不需要个人账号、数据库或云端密钥。
+name: checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.12.0"
+      - run: python -m pip install --require-hashes -r requirements.lock
+      - run: npm ci
+      - run: npm run build
+      - run: node --test tests/training_plan_ui.test.mjs
+      - run: python -m pytest -q tests/test_rrf.py tests/test_activity_period.py tests/test_plan_numbers.py tests/test_plan_pace.py tests/test_load_distribution.py tests/test_plan_repair.py

@@ -1,0 +1,57 @@
+{
+  "exercises": {
+    "strength": [
+      ["pull_up", "引体向上", "reps", true, "上肢"],
+      ["bench_press", "卧推", "reps", true, "上肢"],
+      ["push_up", "俯卧撑", "reps", true, "上肢"],
+      ["half_squat", "半蹲", "reps", true, "下肢"],
+      ["squat", "深蹲", "reps", true, "下肢"],
+      ["leg_curl", "腘绳肌弯举", "reps", true, "下肢"],
+      ["lunge", "弓步", "reps", true, "下肢"],
+      ["deadlift", "硬拉", "reps", true, "下肢"],
+      ["step_up", "台阶上步", "reps", true, "下肢"],
+      ["glute_bridge", "臀桥", "reps", true, "下肢"],
+      ["calf_raise", "提踵", "reps", true, "下肢"],
+      ["power_clean", "高翻", "reps", true, "下肢"],
+      ["weighted_leg_raise", "负重举腿", "reps", true, "下肢"],
+      ["kettlebell_throw", "抛壶铃", "reps", true, "下肢"],
+      ["kneeling_hip_extension", "跪姿伸髋", "reps", true, "下肢"],
+      ["plank", "正面平板支撑", "duration", false, "核心"],
+      ["side_plank", "侧平板支撑", "duration", false, "核心"],
+      ["superman", "俯卧超人式", "duration", false, "核心"],
+      ["bird_dog", "跪姿交叉手脚伸展（鸟狗式）", "reps", false, "核心"],
+      ["dead_bug", "死虫式", "reps", false, "核心"],
+      ["crunch", "卷腹", "reps", false, "核心"],
+      ["side_crunch", "侧卷腹", "reps", false, "核心"],
+      ["back_extension", "山羊挺身", "reps", false, "核心"],
+      ["cross_v_up", "交叉两头起", "reps", false, "核心"],
+      ["plank_lateral_arm_raise", "平板支撑手侧展", "reps", false, "核心"]
+    ],
+    "technique": [
+      ["a_skip", "A 跳", "distance"], ["b_skip", "B 跳", "distance"],
+      ["short_steps", "小步跑", "distance"], ["high_knee_run", "高抬腿跑", "distance"],
+      ["heel_flick_run", "后踢腿跑", "distance"], ["straight_leg_run", "直腿跑", "distance"]
+    ],
+    "conditioning": [
+      ["high_knees", "原地高抬腿", "duration"], ["bounds", "后蹬跑", "distance"],
+      ["stride_jumps", "跨步跳", "distance"], ["frog_jumps", "蛙跳", "reps"],
+      ["step_switch", "台阶交换腿", "reps"], ["single_leg_jumps", "单脚跳", "reps"],
+      ["push_up_to_sprint", "俯卧撑接加速跑", "reps"], ["straddle_jump", "开脚跳", "reps"],
+      ["vertical_jump", "纵跳", "reps"], ["in_place_jump", "原地跳", "reps"]
+    ]
+  },
+  "sprint_purposes": {
+    "加速跑": "acceleration", "速度维持": "speed_maintenance",
+    "最大速度（单次 ≤ 10 秒）": "max_speed", "专项速度": "event_speed",
+    "乳酸生成": "lactate_production", "乳酸耐受": "lactate_tolerance", "其他": "other", "不确定": null
+  },
+  "sprint_intensities": {"80%": 80, "85%": 85, "90%": 90, "95%": 95, "全力": "all_out"},
+  "strength_goals": {
+    "基础力量": "base_strength",
+    "爆发力": "power",
+    "力量耐力": "strength_endurance",
+    "支撑": "support",
+    "跑步经济性": "running_economy",
+    "伤病预防": "injury_prevention"
+  }
+}

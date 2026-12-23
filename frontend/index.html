@@ -1,0 +1,490 @@
+<!doctype html>
+<!-- 训练记录、问答和运动员档案共用首页。切换视图时保留当前活动与聊天内容。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>训练记录 · RaceCoach</title>
+  <!-- 资源路径由 npm run build 根据编译结果更新。 -->
+  <link rel="stylesheet" href="/assets/ui-7c3c05f04cb0/styles.css">
+  <script type="module" src="/assets/ui-7c3c05f04cb0/main.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="/">RaceCoach</a>
+      <nav class="primary-nav" aria-label="主导航">
+        <a id="records-nav" href="#training" aria-current="page">训练记录</a>
+        <a id="coach-nav" href="#coach">训练问答</a>
+        <a id="goals-nav" href="#goals">备赛计划</a>
+        <a id="profile-nav" href="#profile">运动员档案</a>
+      </nav>
+      <div class="sync-actions" id="records-actions">
+        <!-- 授权用原生表单向本机提交，后端再跳转到高驰。 -->
+        <details class="account-menu">
+          <summary class="control-button">高驰账号</summary>
+          <form class="connection-form" action="/api/v1/coros/connect" method="post">
+            <label>账号地区
+              <select name="region">
+                <option value="cn">中国大陆</option>
+                <option value="eu">欧洲</option>
+                <option value="us">美国</option>
+                <option value="auto">自动选择</option>
+              </select>
+            </label>
+            <button class="control-button" id="connect-coros" type="submit">连接高驰</button>
+          </form>
+        </details>
+        <button class="control-button" id="backfill" type="button" disabled>补查近 12 周</button>
+        <button class="sync-button" id="sync-coros" type="button" disabled>
+          <span class="sync-icon" aria-hidden="true">↻</span>
+          <span id="sync-label">同步高驰活动</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell" id="records-page">
+    <div class="records-heading">
+      <h1 id="records-heading" tabindex="-1">训练记录</h1>
+      <button class="sync-button" id="add-training" type="button" aria-haspopup="dialog" aria-controls="intake-dialog">新增训练</button>
+    </div>
+
+    <div class="connection-row">
+      <!-- 后端回填授权结果。脚本随后更新连接与同步状态。 -->
+      <div class="sync-state" id="sync-state" data-state="idle" role="status">
+        <span class="state-dot" aria-hidden="true"></span>
+        <div>
+          <p class="state-title" id="sync-state-title">正在读取高驰连接</p>
+          <p class="state-detail" id="sync-state-detail" data-notice="{{coros_notice}}">{{coros_notice}}</p>
+        </div>
+      </div>
+      <button class="control-button" id="load-open" type="button" aria-haspopup="dialog" aria-controls="load-dialog">训练负荷</button>
+      <button class="control-button" id="fitness-open" type="button" aria-haspopup="dialog" aria-controls="fitness-dialog" disabled>体能与配速</button>
+    </div>
+
+    <!-- 早期版本尚未正式保存的浏览器草稿仍可打开确认。 -->
+    <section class="records manual-records" id="manual-records" aria-labelledby="manual-records-heading" hidden>
+      <header>
+        <h2 id="manual-records-heading">未保存的旧草稿</h2>
+      </header>
+      <ul id="manual-list"></ul>
+    </section>
+    <p class="manual-feedback" id="manual-feedback" role="status"></p>
+
+    <section class="records" aria-labelledby="coros-records-heading" id="records">
+      <h2 class="coros-records-heading" id="coros-records-heading">训练记录</h2>
+      <!-- 筛选框只提交已知类型和时间范围，后端先筛选再分页。 -->
+      <div class="record-filters">
+        <label>运动类型
+          <select id="activity-kind" disabled>
+            <option value="">全部运动</option>
+            <option value="run">跑步</option>
+            <option value="strength">力量训练</option>
+            <option value="cycling">骑行</option>
+            <option value="swimming">游泳</option>
+            <option value="technique">技术训练</option>
+            <option value="conditioning">体能训练</option>
+            <option value="other">其他运动</option>
+          </select>
+        </label>
+        <label>时间范围
+          <select id="activity-period" disabled>
+            <option value="">全部时间</option>
+            <option value="7">近 7 天</option>
+            <option value="30">近 30 天</option>
+            <option value="56">近 8 周</option>
+            <option value="84">近 12 周</option>
+          </select>
+        </label>
+      </div>
+      <p class="records-empty" id="records-empty" role="status">正在读取训练记录。</p>
+      <!-- 有数据后显示列表。空结果和请求错误有各自的提示。 -->
+      <div class="activity-list" id="activity-list" hidden></div>
+      <p class="records-empty" id="records-error" role="status" hidden></p>
+      <nav class="pagination" id="activity-pagination" aria-label="训练记录分页" hidden>
+        <button class="control-button" id="activity-previous" type="button">上一页</button>
+        <p id="activity-page" aria-live="polite">第 1 页</p>
+        <button class="control-button" id="activity-next" type="button">下一页</button>
+      </nav>
+    </section>
+
+    <!-- 点活动的查看分圈按钮后才读取本机记录，列表不展开长表格。 -->
+    <dialog class="intake-dialog laps-dialog" id="activity-laps-dialog" aria-labelledby="activity-laps-heading">
+      <div class="intake-form">
+        <header class="intake-header">
+          <div>
+            <h2 id="activity-laps-heading">高驰分圈</h2>
+            <p id="activity-laps-context" class="intake-note"></p>
+          </div>
+          <form method="dialog"><button class="control-button" type="submit" autofocus>关闭</button></form>
+        </header>
+        <div class="intake-scroll">
+          <p id="activity-laps-status" class="intake-note" role="status"></p>
+          <button id="activity-laps-retry" class="control-button" type="button" hidden>重试</button>
+          <div id="activity-laps-content"></div>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 组合训练先核对来源、分圈和恢复，再从预览确认整堂课。 -->
+    <dialog class="intake-dialog combined-dialog" id="combined-dialog" aria-labelledby="combined-title">
+      <form class="intake-form" id="combined-form" novalidate>
+        <header class="intake-header">
+          <div><h2 id="combined-title">归为一堂训练</h2><p id="combined-step" class="combined-step" aria-live="polite"></p></div>
+          <button class="control-button" id="combined-close" type="button" autofocus>关闭</button>
+        </header>
+        <div class="intake-scroll" id="combined-scroll">
+          <p id="combined-note" class="intake-note"></p>
+          <div id="combined-body"></div>
+          <p id="combined-error" class="intake-error" role="alert" tabindex="-1"></p>
+        </div>
+        <footer class="intake-footer">
+          <p class="intake-note" id="combined-footer-note"></p>
+          <div>
+            <button class="control-button" id="combined-back" type="button" hidden>上一步</button>
+            <button class="control-button" id="combined-dissolve" type="button" hidden>解除归课</button>
+            <button class="sync-button" id="combined-submit" type="submit">预览训练</button>
+          </div>
+        </footer>
+      </form>
+    </dialog>
+
+    <!-- 周负荷由后端计算。本页只负责切换周次和展示来源明细。 -->
+    <dialog class="intake-dialog load-dialog" id="load-dialog" aria-labelledby="load-title">
+      <div class="intake-form">
+        <header class="intake-header">
+          <h2 id="load-title">训练负荷</h2>
+          <form method="dialog"><button class="control-button" autofocus>关闭</button></form>
+        </header>
+        <div class="intake-scroll">
+          <nav class="load-week" aria-label="统计周次">
+            <button class="control-button" type="button" id="load-previous" disabled>上一周</button>
+            <p id="load-range" aria-live="polite"></p>
+            <button class="control-button" type="button" id="load-next" disabled>下一周</button>
+          </nav>
+          <p id="load-status" class="intake-note" role="status"></p>
+          <button class="control-button" type="button" id="load-retry" hidden>重试</button>
+          <div id="load-content"></div>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 新增和补充共用动作及用力评分表单。标题和说明随入口变化。 -->
+    <dialog class="intake-dialog" id="intake-dialog" aria-labelledby="intake-heading">
+      <form id="intake-form" class="intake-form" novalidate>
+        <header class="intake-header">
+          <div>
+            <h2 id="intake-heading">补充训练详情</h2>
+            <p id="intake-activity" class="intake-note"></p>
+          </div>
+          <button class="control-button" id="intake-close" type="button" autofocus>关闭</button>
+        </header>
+        <div class="intake-scroll">
+          <div id="intake-editor">
+            <p class="intake-purpose" id="intake-purpose"></p>
+            <section class="manual-basics" id="manual-basics" aria-label="训练基本信息" hidden>
+              <div class="intake-fields">
+                <label>训练日期 <input id="manual-date" type="date" required></label>
+                <label>训练类型 <select id="manual-kind" required></select></label>
+                <label id="manual-distance-field" hidden>
+                  <span id="manual-distance-label">距离（米，可选）</span>
+                  <input id="manual-distance" type="number" min="1" step="1" inputmode="numeric" placeholder="未知可留空">
+                </label>
+              </div>
+              <p class="intake-note" id="manual-distance-note" hidden>填这堂课的正式跑步距离，含短跑和慢跑恢复，热身与放松留在统计之外。</p>
+            </section>
+            <div class="intake-types" id="intake-types" role="group" aria-label="补充详情类别">
+              <button type="button" data-kind="sprint" aria-pressed="false">短跑</button>
+              <button type="button" data-kind="strength" aria-pressed="false">力量</button>
+              <button type="button" data-kind="technique" aria-pressed="false">技术</button>
+              <button type="button" data-kind="conditioning" aria-pressed="false">体能</button>
+            </div>
+            <section class="intake-entries" id="intake-entries"></section>
+            <details class="intake-extra" id="intake-extra" hidden>
+              <summary>添加同堂其他内容 <span>可选</span></summary>
+              <div id="intake-extra-entries"></div>
+            </details>
+            <details class="intake-effort" id="intake-effort">
+              <summary>全课用力和时长 <span>可选</span></summary>
+              <div class="intake-fields">
+                <label>整堂课有多费力？
+                  <select id="intake-rpe">
+                    <option value="">跳过</option>
+                    <option value="1">1 · 非常轻松</option><option value="2">2 · 轻松</option>
+                    <option value="3">3 · 中等</option><option value="4">4</option>
+                    <option value="5">5 · 吃力</option><option value="6">6</option>
+                    <option value="7">7 · 很吃力</option><option value="8">8</option>
+                    <option value="9">9</option><option value="10">10 · 极限</option>
+                  </select>
+                </label>
+                <label>全课分钟 <input id="intake-minutes" type="number" min="0" step="1" inputmode="numeric" placeholder="未知"></label>
+                <label>另加秒数 <input id="intake-seconds" type="number" min="0" max="59" step="1" inputmode="numeric" placeholder="0"></label>
+              </div>
+              <p class="intake-note">全课时长含热身、练习、组间恢复和放松。用力评分和时长齐全时才计算主观负荷。</p>
+            </details>
+          </div>
+          <section id="intake-preview" class="intake-preview" aria-labelledby="intake-preview-heading" hidden>
+            <h3 id="intake-preview-heading" tabindex="-1">核对补录</h3>
+            <ul id="intake-summary"></ul>
+          </section>
+          <p id="intake-message" class="intake-error" role="alert" tabindex="-1"></p>
+        </div>
+        <footer class="intake-footer">
+          <p class="intake-note" id="intake-storage-note"></p>
+          <div>
+            <button class="control-button" id="intake-back" type="button">取消</button>
+            <button class="sync-button" id="intake-submit" type="submit">预览补录</button>
+          </div>
+        </footer>
+      </form>
+    </dialog>
+
+    <div class="runtime">
+      <p id="status" role="status" hidden></p>
+      <button class="retry-button" id="retry" type="button" hidden>重新检查</button>
+      <noscript>请启用 JavaScript 以查看运行状态和同步反馈。</noscript>
+    </div>
+  </main>
+
+  <!-- 问答沿用本机任务接口，在同一页内展示等待状态、回答及可核对的出处。 -->
+  <main class="shell coach-page" id="coach-page" aria-labelledby="coach-title" hidden>
+    <div class="coach-frame" id="coach-frame">
+      <nav class="chat-history" aria-label="管理对话">
+        <button type="button" class="control-button" id="chat-new">＋ 新对话</button>
+        <select id="chat-list" aria-label="切换历史对话"><option value="">新对话</option></select>
+        <button type="button" class="link-button" id="chat-delete" disabled>删除</button>
+      </nav>
+      <section class="coach-conversation" id="coach-scroll" aria-label="问答内容" tabindex="0">
+        <header class="coach-intro">
+          <h1 id="coach-title" tabindex="-1">训练问答</h1>
+          <p>查询场地中长跑的训练方法、术语和参考资料。</p>
+        </header>
+        <button type="button" class="link-button" id="chat-earlier" hidden>查看更早的消息</button>
+        <ol class="coach-messages" id="coach-messages" role="log" aria-label="聊天消息"></ol>
+      </section>
+      <form class="coach-form" id="coach-form">
+        <div class="coach-policy">
+          <span id="coach-notice" role="status">正在读取问答设置…</span>
+          <button class="link-button" id="coach-local" type="button" hidden>只查本机</button>
+          <button class="link-button" id="coach-safety" type="button" disabled>暂停建议</button>
+        </div>
+        <div class="coach-composer">
+          <textarea id="coach-input" rows="2" maxlength="4000" aria-label="输入你的训练问题"
+            aria-describedby="coach-notice coach-keys" placeholder="输入你的训练问题…" required></textarea>
+          <button class="sync-button coach-send" id="coach-send" type="submit" disabled>发送 <span aria-hidden="true">↑</span></button>
+        </div>
+        <p class="coach-keys" id="coach-keys">同一对话可接着问。换话题可点「新对话」。</p>
+      </form>
+    </div>
+  </main>
+  <!-- 档案独立于当前绑定账号。各栏目单独编辑，避免切换页面时误提交其他字段。 -->
+  <!-- 一份计划覆盖当前比赛，用户选择重点赛事后再确认云端调用。 -->
+  <main class="shell" id="goals-page" aria-labelledby="goals-title" hidden>
+    <header class="records-heading">
+      <h1 id="goals-title" tabindex="-1">备赛计划</h1>
+      <button class="sync-button" id="goal-add" disabled>＋ 新建目标</button>
+    </header>
+    <p id="goals-status" role="status"></p>
+    <button class="control-button" id="goals-retry" hidden>重新读取</button>
+    <div id="goals-content" hidden>
+      <section id="plan-panel" aria-labelledby="plan-title" hidden>
+        <div class="plan-banner">
+          <div>
+            <h2 id="plan-title">训练计划</h2>
+            <p id="plan-description"></p>
+          </div>
+          <div class="plan-controls">
+            <label id="plan-choice">重点比赛<select id="plan-focus"></select></label>
+            <button class="sync-button" type="button" id="plan-start">生成训练计划</button>
+          </div>
+        </div>
+        <div id="plan-status" role="status"></div>
+        <div id="plan-result" hidden></div>
+      </section>
+      <h2 id="goals-subtitle">比赛目标</h2>
+      <p class="goal-intro">同一赛事的兼项、预赛和决赛放在一个目标里。不同赛事请分别新建目标。</p>
+      <section id="goals-empty" class="athlete-card" hidden>
+        <svg viewBox="0 0 84 64" width="84" height="64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5">
+          <ellipse cx="42" cy="52" rx="33" ry="8" fill="#e7f3d8"/>
+          <path d="M30 52V7m0 3c13-10 20 9 34 0v20c-15 9-21-10-34 0Z" fill="#d8efac" stroke-linejoin="round"/>
+        </svg>
+        <h2>准备参加哪场比赛？</h2>
+        <p>先选项目和比赛日期。开跑时间和目标成绩可以以后再补。</p>
+        <button class="sync-button" id="goal-first">＋ 新建目标</button>
+      </section>
+      <div id="goals-current"></div>
+      <details id="goals-history" hidden>
+        <summary>已结束和已取消的目标</summary>
+        <div id="goals-past"></div>
+      </details>
+      <p class="goal-footnote">可训练时间和场地在<a href="#profile">运动员档案</a>中设置。</p>
+    </div>
+  </main>
+  <dialog id="plan-confirm" aria-labelledby="plan-confirm-title">
+    <form method="dialog">
+      <h2 id="plan-confirm-title">生成训练计划</h2>
+      <strong id="plan-summary"></strong>
+      <p>将去掉账号标识的档案、比赛、近 12 周训练汇总、近 4 周简表、关键课详情及授权资料发送给 DeepSeek，用于排课和复核。</p>
+      <p>将多次调用模型并产生费用，可能需要约 10 分钟。进度和完整草稿保存在本机，不会自动启用。中断后再次确认可继续，输入变化时会重新计算。</p>
+      <div class="plan-controls">
+        <button class="control-button" value="cancel" autofocus>取消</button>
+        <button id="plan-accept" class="sync-button" value="generate">确认生成</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="goal-dialog" class="intake-dialog" aria-labelledby="goal-title">
+    <form id="goal-form" class="intake-form">
+      <header class="intake-header">
+        <h2 id="goal-title"></h2>
+        <button type="button" class="control-button" id="goal-close">取消</button>
+      </header>
+      <div class="intake-scroll" id="goal-editor">
+        <p class="intake-purpose" id="goal-help"></p>
+        <div id="goal-entries"></div>
+        <!-- 在实际添加场次的位置提示归属，避免用日期间隔猜测赛事。 -->
+        <button type="button" class="control-button" id="entry-add" aria-describedby="entry-help">＋ 添加本赛事的兼项或轮次</button>
+        <p class="goal-intro" id="entry-help">要参加另一项赛事？先保存当前目标，再点「新建目标」。</p>
+        <div id="goal-primary" class="intake-fields" hidden>
+          <label>本次赛事的主项<select id="primary-event"></select></label>
+        </div>
+        <button type="button" id="goal-withdraw" hidden>取消全部未完成的比赛</button>
+      </div>
+      <footer class="intake-footer">
+        <p id="goal-error" class="intake-error" role="alert"></p>
+        <div>
+          <button type="button" id="goal-reload" class="control-button" hidden>重新读取</button>
+          <button type="submit" id="goal-save" class="sync-button">保存目标</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+  <!-- 每场比赛独立一组控件。同日比赛按用户排列的先后顺序保存。 -->
+  <template id="goal-entry">
+    <section class="race-editor">
+      <header>
+        <strong></strong>
+        <div>
+          <button type="button" data-action="up" aria-label="上移比赛">↑</button>
+          <button type="button" data-action="down" aria-label="下移比赛">↓</button>
+          <button type="button" data-action="remove">移除</button>
+        </div>
+      </header>
+      <div class="intake-fields">
+        <label>比赛项目<select name="event" required></select></label>
+        <label>轮次<select name="stage"></select></label>
+        <label>参赛状态<select name="status"></select></label>
+      </div>
+      <div class="intake-fields">
+        <label>比赛日期<input type="date" name="date" min="1000-01-01" required></label>
+        <label>开跑时间（选填）<input type="time" name="clock"></label>
+      </div>
+      <div class="intake-fields race-target">
+        <label>目标成绩（分）<input type="number" name="minutes" min="0" max="1439" placeholder="选填"></label>
+        <label>秒（可含小数）<input type="number" name="seconds" min="0" max="59.999" step="0.001" placeholder="选填"></label>
+      </div>
+    </section>
+  </template>
+  <main class="shell" id="profile-page" aria-labelledby="profile-title" hidden>
+    <div class="records-heading">
+      <h1 id="profile-title" tabindex="-1">运动员档案</h1>
+      <button type="button" class="control-button" id="profile-fitness" aria-haspopup="dialog" aria-controls="fitness-dialog">高驰能力评估 ↗</button>
+    </div>
+    <p id="profile-status" role="status"></p>
+    <button class="control-button" id="profile-retry" hidden>重新读取</button>
+    <div id="profile-content" hidden>
+      <section class="athlete-card plan-check" aria-labelledby="plan-check-title">
+        <h2 id="plan-check-title">个性化排课所需信息</h2>
+        <p id="plan-note"></p>
+        <div id="plan-gaps"></div>
+      </section>
+      <section class="athlete-card athlete-overview">
+        <header><h2>基本信息与训练经历</h2><button class="control-button" id="personal-edit">编辑档案</button></header>
+        <dl id="personal-summary"></dl>
+        <p id="personal-note"></p>
+      </section>
+      <section class="athlete-card">
+        <header><h2>个人成绩</h2><button class="sync-button" id="race-add">＋ 添加成绩</button></header>
+        <details id="ability-guide">
+          <summary>还不知道当前水平？</summary>
+          <p>先回顾近期跑步和高驰评估。能估计当前用时就记录自估，拿不准可以跳过。下次有同距离比赛或测试结果时，再添加实测成绩。</p>
+          <p id="ability-evidence" role="status"></p>
+          <div class="athlete-tabs">
+            <button id="guide-fitness">查看高驰评估</button>
+            <button id="estimate-add">记录当前自估</button>
+            <a href="#training">查看训练记录</a>
+          </div>
+        </details>
+        <div class="athlete-tabs" role="group" aria-label="按用途查看成绩">
+          <button data-group="all" aria-pressed="true">全部</button>
+          <button data-group="short">短距离</button>
+          <button data-group="special">专项</button>
+          <button data-group="aerobic">有氧能力</button>
+        </div>
+        <label id="special-filter" hidden>参考项目 <select id="special-event"></select></label>
+        <div id="race-summary"></div>
+        <details class="athlete-strength">
+          <summary>力量训练 · 单次最大重量（1RM）</summary>
+          <div id="strength-summary"></div>
+          <button class="control-button" id="strength-add">＋ 添加最大重量</button>
+        </details>
+      </section>
+      <section class="athlete-card">
+        <header><h2>训练条件与偏好</h2><button class="control-button" id="preferences-edit">编辑设置</button></header>
+        <div class="athlete-week" id="weekly-summary"></div>
+        <dl id="preferences-summary"></dl>
+      </section>
+    </div>
+  </main>
+  <dialog id="profile-dialog" class="intake-dialog" aria-labelledby="profile-dialog-title">
+    <form id="profile-form" class="intake-form">
+      <header class="intake-header"><h2 id="profile-dialog-title"></h2>
+        <button type="button" class="control-button" id="profile-cancel">取消</button>
+      </header>
+      <div id="profile-fields" class="intake-scroll"></div>
+      <footer class="intake-footer">
+        <p id="profile-error" role="alert"></p>
+        <div>
+          <button type="button" id="profile-remove" class="control-button" hidden>删除记录</button>
+          <button type="button" id="profile-reload" class="control-button" hidden>重新读取</button>
+          <button type="submit" class="sync-button" id="profile-save">保存</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+    <!-- 原生弹窗负责键盘焦点和 Esc 关闭。点开时才读取本机已保存的体能数据。 -->
+    <dialog class="fitness-dialog" id="fitness-dialog" aria-labelledby="fitness-heading">
+      <header class="fitness-header">
+        <h2 id="fitness-heading">体能与配速</h2>
+        <form method="dialog">
+          <button class="control-button" type="submit" autofocus>关闭</button>
+        </form>
+      </header>
+      <p class="fitness-note" id="fitness-status" role="status"></p>
+      <div class="fitness-content" id="fitness-content" hidden>
+        <section class="fitness-threshold" aria-labelledby="fitness-threshold-heading">
+          <h3 id="fitness-threshold-heading">高驰阈值配速</h3>
+          <p id="fitness-threshold"></p>
+        </section>
+        <section aria-labelledby="fitness-zones-heading">
+          <h3 id="fitness-zones-heading">配速区间</h3>
+          <p class="fitness-note" id="fitness-zones-note"></p>
+          <dl class="fitness-zones" id="fitness-zones" hidden></dl>
+        </section>
+        <section aria-labelledby="fitness-predictions-heading">
+          <h3 id="fitness-predictions-heading">成绩预测</h3>
+          <p class="fitness-note" id="fitness-predictions-empty">暂未取得成绩预测。</p>
+          <table class="fitness-predictions" id="fitness-predictions" aria-labelledby="fitness-predictions-heading" hidden>
+            <thead>
+              <tr><th scope="col">项目</th><th scope="col">预计完赛</th><th scope="col">平均配速</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </section>
+        <p class="fitness-note" id="fitness-source"></p>
+      </div>
+    </dialog>
+
+</body>
+</html>
