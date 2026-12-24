@@ -141,10 +141,10 @@ export function personalFields(profile: Profile): Changes {
       ${numeric("months", "个月", months == null ? null : months % 12, 11)}
       ${select("status", "当前状态", states, t.status)}
       ${select("recent_stage", "近期训练阶段（选填）", stages, t.recent_stage)}
-      ${select("stage_duration", "这个阶段已持续多久", durations, t.stage_duration)}
+      ${select("stage_duration", "本阶段持续时间", durations, t.stage_duration)}
       <details><summary>怎么选阶段？</summary>基础主要练一般耐力、阈值、绝对速度和基础力量。进阶开始加强专项速度、最大摄氧量和速度耐力。专项更贴近比赛强度和专项耐力。恢复以一般耐力、体能和基础力量为主。</details>
     </div>
-    <div class="intake-fields" id="returned"><label>恢复训练日期（排课时需要）
+    <div class="intake-fields" id="returned"><label>恢复训练日期（本阶段时长从复训后算起）
       <input type="date" name="returned" value="${esc(t.returned_on)}" max="${esc(profile.today)}"></label></div>
     <p>可以先保存部分信息。时区沿用本地档案（${esc(profile.timezone)}）。</p>`;
   const fill = fields.querySelector<HTMLButtonElement>("#use-coros")!;
@@ -158,16 +158,40 @@ export function personalFields(profile: Profile): Changes {
   /** 切换状态时隐藏并停用无关日期，防止隐藏字段阻断提交。 */
   function showDate(): void {
     field("returned").disabled = fields.querySelector<HTMLElement>("#returned")!.hidden = field("status").value !== "returning";
+    updateDuration();
   }
   /** 阶段变更后清空上个阶段的时长，避免误用。 */
   function updateDuration(): void {
-    field("stage_duration").disabled = !field("recent_stage").value;
+    const duration = field("stage_duration") as HTMLSelectElement;
+    duration.disabled = !field("recent_stage").value;
+    const returned = field("returned");
+    const start = returned.disabled ? "" : returned.value;
+    // 与后端使用同一档案日期。按自然月计算，避免 1 月 31 日加一个月跳到 3 月。
+    const [year, month, day] = start.split("-").map(Number);
+    const today = Date.parse(profile.today);
+    for (const option of Array.from(duration.options)) {
+      const n = ({ "1to2m":1, "2to3m":2, "3plus":3 } as Record<string, number>)[option.value];
+      if (!start || (!n && option.value !== "2to4w")) {
+        option.disabled = false;
+        continue;
+      }
+      if (option.value === "2to4w") {
+        option.disabled = today - Date.parse(start) < 14 * 86400000;
+        continue;
+      }
+      const end = new Date(Date.UTC(year, month + n, 0)).getUTCDate();
+      const limit = Date.UTC(year, month - 1 + n, Math.min(day, end));
+      option.disabled = option.value === "3plus" ? today <= limit : today < limit;
+    }
+    duration.setCustomValidity(!duration.disabled && duration.selectedOptions[0]?.disabled
+      ? "本阶段时长超过复训至今的时间，请重新选择。" : "");
   }
   field("recent_stage").onchange = () => {
     field("stage_duration").value = "";
     updateDuration();
   };
-  updateDuration();
+  field("returned").oninput = updateDuration;
+  field("stage_duration").onchange = updateDuration;
   field("status").onchange = showDate;
   showDate();
   return () => ({

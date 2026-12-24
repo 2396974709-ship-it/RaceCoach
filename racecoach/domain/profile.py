@@ -1,8 +1,9 @@
 """本地运动员档案的录入约定、可比成绩和高驰建议值。"""
 
+import calendar
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -46,6 +47,29 @@ class Training(Fields):
     stage_duration: Literal["lt2w", "2to4w", "1to2m", "2to3m", "3plus", "unknown"] | None = None
     status: Literal["regular", "returning", "inactive", "unknown"] | None = None
     returned_on: date | None = None
+
+
+def months_after(start: date, months: int) -> date:
+    """按自然月计算复训周年日，月底在短月取最后一天。"""
+    years, month = divmod(start.month - 1 + months, 12)
+    year = start.year + years
+    return date(year, month + 1, min(start.day, calendar.monthrange(year, month + 1)[1]))
+
+
+def check_stage_duration(training: Training, today: date) -> None:
+    """阶段允许晚于复训开始，只检查所选时长的下限，未知时长不作推断。"""
+    start = training.returned_on
+    if training.status != "returning" or not start:
+        return
+    duration = training.stage_duration
+    if duration == "2to4w":
+        earliest = start + timedelta(days=14)
+    elif duration in ("1to2m", "2to3m", "3plus"):
+        earliest = months_after(start, int(duration[0])) + timedelta(days=int(duration == "3plus"))
+    else:
+        return
+    if today < earliest:
+        raise IntakeError("本阶段时长超过了复训至今的时间，请核对恢复训练日期，或选择更短的时长或不确定。")
 
 
 class Window(Fields):

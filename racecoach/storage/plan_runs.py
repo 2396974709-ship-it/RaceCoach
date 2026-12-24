@@ -36,7 +36,7 @@ def _latest(db, identity):
 
 
 def saved_plan(path, focus):
-    """页面重开时取回同一输入的结果或进度，不向浏览器返回中间回复。"""
+    """按当前输入读取正式结果、已验证草稿或逐日摘要，不向浏览器返回原始回复。"""
     with _transaction(path) as db:
         source = read_plan_inputs(path, focus=focus, transaction=db)
         job = _latest(db, _identity(source, db))
@@ -46,6 +46,9 @@ def saved_plan(path, focus):
             progress = json.loads(job["checkpoint_json"] or "{}")
             if progress.get("draft"):
                 return progress["draft"]
+            if progress.get("preview_weeks"):
+                return dict(status="incomplete", stage="daily_plan", preview_weeks=progress["preview_weeks"],
+                            completed_weeks=progress.get("completed", 0), gaps=[])
             paused = dict(status="paused", completed_weeks=progress.get("completed", 0))
             if progress.get("pending_weeks"):
                 paused["pending_weeks"] = progress["pending_weeks"]
@@ -79,6 +82,7 @@ class PlanRun:
                 db.execute("""INSERT INTO job(id,profile_id,kind,state,lease_token,lease_until,deadline_at,
                     input_json,checkpoint_json) VALUES(%s,1,'plan','running',%s,%s,%s,%s,%s)""",
                     (self.id, self.token, deadline, deadline, encode(info), encode(self.data)))
+        self.week_batches = {}
         self.marker = None
         self.week = None
 
@@ -98,6 +102,8 @@ class PlanRun:
         stage = data.get("stage")
         if stage in ("outline", "weekly_plan", "daily_plan", "review_overview", "review_sessions"):
             self.marker = key
+        if stage == "weekly_plan" and data.get("windows"):
+            self.week_batches.setdefault(data["windows"][0]["week"], set()).add(key)
         if stage == "daily_plan":
             self.week = data.get("batch", {}).get("week")
         hit = self.data["replies"].get(key)
@@ -110,6 +116,17 @@ class PlanRun:
         """模型返回后立即保存，避免本次预算刚好耗尽时再次付费。"""
         self.data["replies"][key] = dict(body=encode(reply), group=self.marker)
         self.save()
+
+    def discard_week_batch(self, number):
+        """只移除失败批次的缓存，续跑时可得到新的周目标。"""
+        keys = self.week_batches.get(number, set())
+        self.data["replies"] = {k: v for k, v in self.data["replies"].items() if v["group"] not in keys}
+
+    def preview_weeks(self, weeks):
+        """随下一次周进度一起落库。续跑时先保留尚未重新处理的后续周。"""
+        previous = {w["week"]: w for w in self.data.get("preview_weeks", [])}
+        previous.update({w["week"]: w for w in weeks})
+        self.data["preview_weeks"] = [previous[n] for n in sorted(previous)]
 
     def failed_week(self, number):
         """清除失败的最后一批。尚未发出本周请求时，不能误删上周已通过的回复。"""
@@ -180,6 +197,7 @@ def plan_run(path, source, focus, model, seconds):
             # 授权、安全、日期或输入失效时撤回可见草稿；模型断线仍保留已验证的版本。
             if isinstance(exc, ValueError):
                 run.data.pop("draft", None)
+                run.data.pop("preview_weeks", None)
             run.pause()
             raise
 

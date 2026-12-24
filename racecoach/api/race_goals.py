@@ -49,6 +49,7 @@ def _schedule_view(result: dict) -> dict:
     for section, stage in sections:
         if section.get("status") != "draft":
             return dict(status="incomplete", stage=stage, gaps=section.get("gaps") or ["本步骤未完成。"],
+                        preview_weeks=daily.get("preview_weeks", []),
                         completed_weeks=len({s["week"] for s in daily.get("completed_sessions", [])}))
     numbers = [w["week"] for w in weekly["weeks"]]
     if (not outline.get("phases") or not numbers or numbers != list(range(1, len(numbers)+1))

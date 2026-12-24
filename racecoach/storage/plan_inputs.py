@@ -1,6 +1,5 @@
 """在一个只读快照中准备排课输入。只发送任务内编号和必要指标，原始编号、版本留在本机。"""
 
-import calendar
 from collections import Counter
 import json
 from contextlib import nullcontext
@@ -10,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from racecoach.domain.running_volume import historical_volume
 from racecoach.domain.intake import source_lap_groups
-from racecoach.domain.profile import ProfileData
+from racecoach.domain.profile import ProfileData, months_after, check_stage_duration
 from racecoach.domain.race_goals import UPCOMING
 from racecoach.domain.training_load import load_record, summarize_load
 from racecoach.storage.chat_safety import safety
@@ -73,10 +72,7 @@ def _athlete(profile: ProfileData, today: date, snapshots: dict) -> dict:
     training["planning_status"] = training["status"]
     if training["status"] == "returning":
         start = profile.training.returned_on
-        year, month = divmod(start.month - 1 + 3, 12)
-        year += start.year
-        limit = date(year, month+1, min(start.day, calendar.monthrange(year, month+1)[1]))
-        if today > limit:
+        if today > months_after(start, 3):
             training["planning_status"] = "regular"
     # 只选已解析的指标，不传高驰原始文本、账号信息或位置。
     for name, fields in {
@@ -231,6 +227,7 @@ def read_plan_inputs(path: Path, *, focus: str | None = None, transaction=None) 
         records, versions = read_records(db)
         profile = ProfileData.model_validate_json(encode(dict(details(row), references=records)))
         profile.check_dates(today)
+        check_stage_duration(profile.training, today)
         goals = _goals(db)
         links = []
         task = _races(goals, now, focus, links)

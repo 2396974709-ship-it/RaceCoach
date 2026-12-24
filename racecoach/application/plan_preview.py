@@ -493,7 +493,8 @@ def _generate(path, model, source, focus, progress, daily, weekly, allocation, r
                            history_12w=_running_reference(data["weeks"]), weeks=data["weeks"][-4:])
             now, calendar = plan_calendar(task, plan["phases"])
             planner = build_weekly_plan if not allocation else build_overview
-            extra["weekly_load"] = planner(prompts, task, summary, calendar, evidence, invoke)
+            retry = {"discard_failed": run.discard_week_batch} if run and not allocation else {}
+            extra["weekly_load"] = planner(prompts, task, summary, calendar, evidence, invoke, **retry)
         else:
             extra["weekly_load"] = {"status": "insufficient", "weeks": [], "gaps": plan["gaps"], "sources": []}
     if allocation:
@@ -508,7 +509,9 @@ def _generate(path, model, source, focus, progress, daily, weekly, allocation, r
         extra["load_allocation"] = goals
     if daily:
         goals = extra["weekly_load"] if not allocation else extra["load_allocation"]
-        if goals["status"] == "draft":
+        # 周目标只完成一部分时，仍为有依据的周排课；不把缺失周当成零负荷。
+        partial = not allocation and goals["status"] != "draft" and bool(goals.get("weeks"))
+        if goals["status"] == "draft" or partial:
             # 显式指定旧分配时仅用于旧版回放。正式入口直接消费已合并的周规划。
             builder = build_schedule if allocation else build_daily_plan
             validation_inputs = {}
@@ -516,9 +519,12 @@ def _generate(path, model, source, focus, progress, daily, weekly, allocation, r
             if not allocation:
                 # 只把估距服务交给本机校验器，模型请求不附带原始分圈或额外历史。
                 options["validation_inputs"] = validation_inputs
+                options["partial"] = partial
                 if run:
                     options["completed"] = run.completed
                     options["failed"] = run.failed_week
+                    options["progress"] = run.preview_weeks
+                    options["preview_first"] = not run.data.get("pending_weeks")
                 options["pace"] = PlanPace(task.get("today") or task["earliest"], data,
                                            recent["key"], inferred["key_sessions"])
             extra["schedule"] = builder(prompts, task, plan, summary, evidence, invoke, calendar, now, goals, **options)

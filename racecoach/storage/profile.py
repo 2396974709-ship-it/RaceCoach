@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import pymysql
 
 from racecoach.domain.intake import IntakeError
+from racecoach.domain.profile import check_stage_duration
 from racecoach.domain.profile import AEROBIC, SHORT, SPECIAL, ProfileData, ProfileUpdate, ReferenceChange, coros_suggestions, results
 from racecoach.storage.database import DEFAULT_TIMEZONE, Connection, Row, ensure_local_profile
 from racecoach.storage.intake import _receipt, _record_operation, _transaction
@@ -126,8 +127,14 @@ def save_profile(path: Path, form: ProfileUpdate, key: str, request_id: str) -> 
             unchanged = "references" not in changes and form.details_token == _details_token(row)
             if version != form.base_revision_id and not (form.base_revision_id < version and unchanged):
                 raise IntakeError("档案已更新，请重新读取后再编辑。", "profile_changed", 409)
-            merged = ProfileData.model_validate_json(encode(current | changes))
+            # 旧客户端可能没有传阶段字段，按实际将要写入的组合校验。
+            updated = current | changes
+            if "training" in changes:
+                updated["training"] = current["training"] | changes["training"]
+            merged = ProfileData.model_validate_json(encode(updated))
             merged.check_dates(today)
+            if "training" in changes:
+                check_stage_duration(merged.training, today)
             if "references" in changes:
                 _replace_records(db, merged)
             # 修改出生年份时只检查最早一条成绩，避免读取或重写整个成绩列表。

@@ -2,6 +2,7 @@
 
 from datetime import date
 from itertools import groupby
+import re
 
 from racecoach.domain.running_volume import check_revised_goal, weekly_balance
 from racecoach.domain.plan_numbers import week_changes
@@ -253,14 +254,17 @@ def _date_issues(reply, payload):
     if not isinstance(rows, list):
         return set(slots)
     days = {day: [] for day in slots}
+    outside = False
     for row in rows:
         day = row.get("date") if isinstance(row, dict) else None
         if not isinstance(day, str) or day not in days:
-            return set(slots)
+            outside = True
+            continue
         days[day].append(row)
     limit = 2 if payload["task"]["availability"]["allow_double"] else 1
-    return {day for day, items in days.items() if not items or len(items) > limit
-            or len(items) > 1 and any(r.get("kind") == "rest" for r in items)}
+    bad = {day for day, items in days.items() if not items or len(items) > limit
+           or len(items) > 1 and any(r.get("kind") == "rest" for r in items)}
+    return bad or (set(slots) if outside else set())
 
 
 def _move_times(reply, invoke, batch, conflict):
@@ -512,13 +516,37 @@ def _finish_week(request, invoke, draft, result, remaining, pace):
     return result
 
 
-def _generate(prompts, request, invoke, hits=None, evidence=None, *, pace=None):
-    """每周最多两轮集中修正。日期重排和字段补丁共享次数，已通过的日期保持原样。"""
+def _generate(prompts, request, invoke, hits=None, evidence=None, *, pace=None, repairs=2, candidate=None):
+    """首次预览将 repairs 设为 0，继续生成时最多两轮修正。任一模式均检查原稿。"""
     payload = request[1]
     reply = invoke(request, _raw)
+    # 先整理首份回复，原样保留训练内容。比赛和不可训练日只信任本地日历。
+    batch = payload["batch"]
+    if isinstance(reply.get("sessions"), list):
+        fixed = {r["date"] for r in batch.get("fixed", [])}
+        reply = dict(reply, sessions=[r for r in reply["sessions"] if not (
+            isinstance(r, dict) and isinstance(r.get("date"), str) and r["date"] in fixed
+            and r.get("kind") in ("race", "reserved", "rest", "unavailable"))])
+    if candidate is not None and not reply.get("needs_safety_review"):
+        candidate.update(_preview_week(payload["week_goal"], batch, reply.get("sessions")))
+    # 首次排课也要补漏日。只请求一次缺失日期，其他课保持原样；引用等问题留给后续复核。
+    # 继续生成时 draft 的日期错误已有专门修复分支，insufficient 也要有一次补排机会。
+    if (repairs == 0 and reply.get("status") == "draft") or (candidate is not None and reply.get("status") == "insufficient"):
+        bad = _date_issues(reply, payload)
+        if not bad and not any(r.get("kind") == "training" for r in reply.get("sessions", []) if isinstance(r, dict)):
+            bad = set(batch["slots"])
+        if bad:
+            reason = "只补缺少或冲突的日期：" + "、".join(sorted(bad)) + "。保留已排课程，排不下时说明实际缺口，不能凑量。"
+            updated = _replace_dates(request, invoke, reply, DayConflict(reason, bad))
+            if updated.get("status") == "draft":
+                reply = updated
+                if candidate is not None:
+                    revised = _preview_week(payload["week_goal"], batch, reply.get("sessions"))
+                    if revised["training_count"] >= candidate.get("training_count", 0):
+                        candidate.update(revised)
     dates_changed = False
     previous = None
-    for attempt in range(3):
+    for attempt in range(repairs + 1):
         try:
             if reply.get("status") == "draft":
                 bad = _date_issues(reply, payload)
@@ -529,15 +557,15 @@ def _generate(prompts, request, invoke, hits=None, evidence=None, *, pace=None):
             result = validate_daily(reply, payload, pace=pace)
             if result["status"] != "draft":
                 return result
-            return _finish_week(request, invoke, reply, result, 2 - attempt, pace)
+            return _finish_week(request, invoke, reply, result, repairs - attempt, pace)
         except DayConflict as error:
-            if dates_changed or attempt == 2:
+            if dates_changed or attempt == repairs:
                 raise
             dates_changed = True
             previous = None  # 重排后课次下标可能变化，不能再和旧位置比较。
             reply = _replace_dates(request, invoke, reply, error)
         except InvalidOutline as error:
-            if attempt == 2:
+            if attempt == repairs:
                 raise
             # 米数和秒数同时存在等冲突没有唯一可改字段。沿用日期重排，
             # 只开放这些日期，其他日期的单字段错误留在合并后的整周检查中。
@@ -621,26 +649,102 @@ def _correct_fields(prompts, invoke, patch, payload, hits, evidence):
     return corrected
 
 
-def build_daily_plan(prompts, task, plan, summary, evidence, invoke, calendar, now, weekly, *, validation_inputs=None, pace=None, completed=None, failed=None):
+def _preview_amount(block, fields):
+    """只改展示文字。跑步省略单组、单趟，整分钟不显示零秒。"""
+    parts = []
+    for key, unit in fields:
+        value = block.get(key)
+        if type(value) not in (int, float) or value <= 0:
+            continue
+        if key in ("sets", "reps_per_set") and value == 1 and "reps_per_set" in block:
+            continue
+        if key == "duration_s" and value >= 60:
+            minutes, seconds = divmod(value, 60)
+            parts.append(f"{int(minutes)} 分钟" + (f" {seconds:g} 秒" if seconds else ""))
+        else:
+            parts.append(f"{value} {unit}")
+    return " × ".join(parts)
+
+
+def _preview_week(week, batch, rows, problem=None):
+    """按本机日历提取只读摘要。未验证的数字不进负荷统计，缺课不能算作休息。"""
+    # 模型按协议只需返回 goal_id。预览在正式校验之前运行，须自行关联本周目的。
+    goals = {g["id"]: g for g in week.get("purposes", []) if g.get("id")}
+    days = {day: [] for day in batch["slots"]}
+    training_count = 0
+    for fixed in batch.get("fixed", []):
+        label = {"race": "比赛", "reserved": "待晋级", "unavailable": "不可训练"}.get(fixed["kind"], "固定安排")
+        event = f" · {fixed['event_m']} 米" if fixed.get("event_m") else ""
+        days.setdefault(fixed["date"], []).append(label + event)
+    for row in rows if isinstance(rows, list) else []:
+        day = row.get("date") if isinstance(row, dict) else None
+        if not isinstance(day, str) or day not in batch["slots"]:
+            continue
+        if row.get("kind") == "rest":
+            days[day].append("休息")
+            continue
+        blocks = row.get("blocks")
+        if row.get("kind") != "training" or not isinstance(blocks, list):
+            continue
+        parts = []
+        for block in blocks:
+            if not isinstance(block, dict):
+                continue
+            goal = goals.get(str(block.get("goal_id")), {})
+            kind = block.get("type") or goal.get("kind")
+            name = (block.get("exercise_name") or goal.get("purpose") or block.get("purpose")
+                    or row.get("purpose") or {"running": "跑步", "run": "跑步", "technique": "技术",
+                                              "strength": "力量", "conditioning": "体能"}.get(str(kind)))
+            if not isinstance(name, str) or not name.strip():
+                continue
+            # 只显示模型明确给出的数量，不补默认趟数，也不把时间换成距离。
+            fields = [("sets", "组"), ("reps_per_set", "趟"), ("distance_m", "米"), ("duration_s", "秒")]
+            if kind not in ("run", "running"):
+                unit = {"reps": "次", "duration": "秒", "distance": "米"}.get(str(block.get("unit")))
+                fields = [("sets", "组")] + ([("amount", unit)] if unit else [])
+            amount = _preview_amount(block, fields)
+            parts.append(f"{name[:80]} {amount}".strip())
+        if parts:
+            training_count += 1
+            start = row.get("start")
+            prefix = start + " · " if isinstance(start, str) and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", start) else ""
+            days[day].append(prefix + "、".join(parts))
+    return dict(week=batch.get("week", week.get("week")), objective=week.get("objective", "训练安排"), problem=problem,
+                training_count=training_count,
+                days=[dict(date=d, items=days[d]) for d in sorted(days)])
+
+
+def build_daily_plan(prompts, task, plan, summary, evidence, invoke, calendar, now, weekly, *, validation_inputs=None, pace=None, completed=None, failed=None, progress=None, partial=False, preview_first=False):
     """按日期合并跨阶段周。保留已验证周供排错，未完成草稿不放入 sessions。"""
     sessions, sources, checks, gaps = [], [], [], []
+    previews = []
     weeks = weekly["weeks"]
     order = list(dict.fromkeys(b["week"] for _, b in calendar))
     by_week = {w["week"]: w for w in weeks}
-    if len(by_week) != len(weeks) or set(order) != set(by_week):
+    if len(by_week) != len(weeks) or set(by_week) - set(order) or (not partial and set(order) != set(by_week)):
         return dict(status="insufficient", sessions=[], completed_sessions=[], checks=[], sources=[],
                     gaps=["周规划与当前赛历不一致，请重新核对比赛目标。"])
-    weeks = [by_week[key] for key in order]
-    for index, (number, group) in enumerate(groupby(calendar, key=lambda pair: pair[1]["week"])):
-        week = weeks[index]
+    weeks = [by_week[key] for key in order if key in by_week]
+    for number, group in groupby(calendar, key=lambda pair: pair[1]["week"]):
+        week = by_week.get(number)
         parts = list(group)
         slots = {d: v for _, b in parts for d, v in b["slots"].items()}
         fixed = [r for _, b in parts for r in b["fixed"]]
-        batch = dict(week=number, slots=slots, fixed=fixed, remaining_days=week["max_days"])
+        batch = dict(week=number, slots=slots, fixed=fixed, remaining_days=week["max_days"] if week else 0)
+        if not week:
+            problem = "周目标尚未确定"
+            gaps.append(f"第{number}周：{problem}")
+            previews.append(_preview_week({"objective": parts[0][0]["objective"]}, batch, [], problem))
+            if progress:
+                progress(previews)
+            if failed:
+                failed(number)
+            continue
         rows = list(fixed)
+        candidate = {}
         if week["training_days"]:
             try:
-                following = weeks[index+1] if index+1 < len(weeks) else None
+                following = by_week.get(number + 1)
                 # 前一周缺课时不能把更早的训练当成刚结束的一周，也不能假定整周休息。
                 previous = checks[-1] if checks and checks[-1]["week"] == number - 1 else {}
                 if number > 1 and not previous:
@@ -654,14 +758,21 @@ def build_daily_plan(prompts, task, plan, summary, evidence, invoke, calendar, n
                 missing = [g for g in request[1]["week_goal"]["purposes"] if not g["source_ids"]]
                 required = [g["purpose"] for g in missing if g.get("role") == "main"]
                 if required:
-                    raise InvalidOutline("补查后主要训练目的仍缺少课例依据：" + "、".join(required))
+                    request[1]["week_goal"]["guidance"] = (
+                        "缺少依据的目的留空并在 gaps 说明，只排有依据的内容。不得借用其他目的的引用或凑跑量。")
                 evidence.append(list(hits))
-                result = _generate(prompts, request, invoke, hits, evidence, pace=pace)
+                # 新任务先覆盖整个赛历。用户继续生成时再为缺口使用局部纠错预算。
+                result = _generate(prompts, request, invoke, hits, evidence, pace=pace,
+                                   repairs=0 if preview_first else 2, candidate=candidate)
                 if result["status"] != "draft":
                     raise InvalidOutline("、".join(result["gaps"]))
             except (InvalidOutline, ContextLimit) as error:
                 # 只跳过本周局部内容错误。授权、安全、网络及总预算异常继续由任务层处理。
                 gaps.append(f"第{number}周：{error}")
+                preview = candidate or _preview_week(week, batch, [])
+                previews.append(dict(preview, problem=str(error)[:300]))
+                if progress:
+                    progress(previews)
                 if failed:
                     failed(number)
                 continue
@@ -699,11 +810,14 @@ def build_daily_plan(prompts, task, plan, summary, evidence, invoke, calendar, n
         for row in sorted(rows, key=lambda item: item["date"]):
             phase = next(p for p, b in parts if b["start"] <= row["date"] <= b["end"])
             sessions.append(dict(row, id=f"S{len(sessions)+1}", week=number, phase_id=phase["id"]))
+        previews.append(_preview_week(week, batch, rows))
+        if progress:
+            progress(previews)
         if completed:
             completed(number)
-    if gaps:
+    if gaps or partial:
         # 后续周是独立通过检查的候选。缺口补齐后仍须重新核对相邻周和整份计划。
-        return dict(status="insufficient", sessions=[], completed_sessions=sessions, sources=sources,
+        return dict(status="insufficient", sessions=[], completed_sessions=sessions, preview_weeks=previews, sources=sources,
                     checks=checks, gaps=gaps, pending_weeks=sorted(set(order) - {c["week"] for c in checks}))
     # 完整预览将在专业复核前处理首日过期。独立排课调用仍须在这里拦截。
     if validation_inputs is None:

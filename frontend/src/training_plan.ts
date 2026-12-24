@@ -59,7 +59,7 @@ async function restore(snapshot: number): Promise<void> {
       return;
     }
     display(saved);
-    status.textContent = "已从本机读取，尚未启用。";
+    status.textContent = saved.status === "incomplete" ? "已恢复排课预览，可继续生成。" : "已从本机读取，尚未启用。";
     button.textContent = actionLabel();
   } catch {
     if (snapshot === revision && !pending) status.textContent = "暂时无法读取已保存的计划。";
@@ -98,7 +98,7 @@ export function preparePlan(current: Goal[], today: string): void {
 select.onchange = () => reset();
 
 /** 只展示后端报告的阶段。临时读不到进度时继续等待原请求。 */
-async function poll(token: string, signal: AbortSignal, snapshot: number): Promise<void> {
+async function poll(token: string, signal: AbortSignal, snapshot: number, seenWeek = 0): Promise<void> {
   const stages: Record<string, string> = {
     select: "选择关键训练", recent: "分析近期训练", assess: "评估备赛情况", outline: "制定训练阶段",
     weekly_plan: "规划每周负荷", cycle_check: "核对全周期负荷", daily_plan: "安排每日训练", fix_fields: "核对课程细节",
@@ -110,8 +110,16 @@ async function poll(token: string, signal: AbortSignal, snapshot: number): Promi
     if (!signal.aborted && revision === snapshot && progress.stage) {
       status.textContent = "正在" + (stages[progress.stage] || "生成计划") +
         (progress.week ? " · 第 " + progress.week + " 周起" : "") + "，请勿刷新页面。";
-      // 仅首次进入复核时读回完整草稿。正式响应到达或目标发生变化后，丢弃迟到的预览。
-      if (result.hidden && ["review_overview", "review_sessions", "amend"].includes(progress.stage)) {
+      // 每次换周只读一次本机进度。完整草稿优先，迟到的响应不能覆盖新结果。
+      if (progress.stage === "daily_plan" && progress.week && progress.week > Math.max(1, seenWeek)) {
+        const saved = await api<Unfinished | {status:"none"}>(
+          path + "/schedule/saved?" + new URLSearchParams({focus: select.value}), {signal: AbortSignal.any([signal, AbortSignal.timeout(5000)])});
+        if (!signal.aborted && revision === snapshot && saved.status === "incomplete") {
+          seenWeek = progress.week;
+          display(saved);
+        }
+      }
+      if ((result.hidden || result.dataset.state === "incomplete") && ["review_overview", "review_sessions", "amend"].includes(progress.stage)) {
         const draft = await api<Schedule | {status:"none"}>(
           path + "/schedule/saved?" + new URLSearchParams({focus: select.value}),
           {signal: AbortSignal.any([signal, AbortSignal.timeout(5000)])});
@@ -121,7 +129,7 @@ async function poll(token: string, signal: AbortSignal, snapshot: number): Promi
       }
     }
   } catch { /* 进度不是生成结果，失败时只重试只读查询。 */ }
-  if (!signal.aborted) window.setTimeout(() => { if (!signal.aborted) void poll(token, signal, snapshot); }, 3500);
+  if (!signal.aborted) window.setTimeout(() => { if (!signal.aborted) void poll(token, signal, snapshot, seenWeek); }, 3500);
 }
 
 /** 等待超时不等于服务端已停止。重新提交前只查询旧任务，无法确认时不发起付费请求。 */
@@ -171,11 +179,24 @@ async function generate(): Promise<void> {
     if (revision !== snapshot) return;
     progress.abort();
     display(data);
-    status.textContent = data.status === "incomplete" ? "已保留可复用的进度。" : "已保存到本机，尚未启用。";
+    status.textContent = data.status === "incomplete" ? "已保留进度，可继续生成。" : "已保存到本机，尚未启用。";
   } catch (error) {
     if (error instanceof ApiError) uncertainToken = "";
     if (revision !== snapshot) return;
     result.replaceChildren();
+    // 超时或断线后只读已保存的摘要，不自动重复付费请求。
+    if (uncertainToken || (error instanceof ApiError && (error.status || 0) >= 500)) {
+      try {
+        const saved = await api<Schedule | Unfinished | {status:"none"|"paused"}>(
+          path + "/schedule/saved?" + new URLSearchParams({focus: select.value}), {signal: AbortSignal.timeout(5000)});
+        if (revision !== snapshot) return;
+        if ((saved.status === "incomplete" && saved.preview_weeks?.length) || saved.status === "needs_review" || saved.status === "pass") {
+          display(saved);
+          status.textContent = "已取回本机保存的排课结果，未重复提交。";
+          return;
+        }
+      } catch { /* 保留原始请求的错误提示。 */ }
+    }
     status.textContent = error instanceof ApiError && [404,405].includes(error.status || 0)
       ? "本机服务尚未更新，请重启 RaceCoach 后刷新页面。"
       : requestMessage(error, uncertainToken

@@ -29,9 +29,9 @@ def _context(summary, reference):
                 running_reference={k: v for k, v in reference.items() if k != "weeks"})
 
 
-def _generate(prompts, request, invoke, hits=None, evidence=None, *, keep_partial=False):
+def _generate(prompts, request, invoke, hits=None, evidence=None, *, keep_partial=False, retry_missing=False):
     """正式流程返回已核验的周。单批诊断调用保留原先的异常约定。"""
-    result = _batch(prompts, request, invoke, hits, evidence)
+    result = _batch(prompts, request, invoke, hits, evidence, retry_missing=retry_missing)
     if not keep_partial and result["status"] != "draft":
         raise InvalidOutline("；".join(result["gaps"]))
     return result
@@ -234,7 +234,7 @@ def _replace_week(request, index, error, checked, invoke):
     return row
 
 
-def _batch(prompts, request, invoke, hits, evidence):
+def _batch(prompts, request, invoke, hits, evidence, *, retry_missing=False):
     """先按周号分离草稿。只有缺周、冲突或结构不可修时才请求单周重排。"""
     payload = request[1]
     windows = payload["windows"]
@@ -243,12 +243,13 @@ def _batch(prompts, request, invoke, hits, evidence):
     candidates = _unique_weeks(rows) if raw.get("status") == "draft" and isinstance(rows, list) else {}
     gaps = raw.get("gaps", [])
     valid_gaps = isinstance(gaps, list) and all(isinstance(g, str) and g.strip() for g in gaps)
-    if len(windows) == 1 and raw.get("status") == "insufficient" and valid_gaps and gaps:
+    if not retry_missing and len(windows) == 1 and raw.get("status") == "insufficient" and valid_gaps and gaps:
         return validate_weekly_plan(dict(status="insufficient", weeks=[], gaps=gaps), payload)
     # 原稿按日历对齐。多周字段共用一次纠错，重排只能替换缺失或结构损坏的单周。
     draft = dict(status="draft", weeks=[candidates.get(w["week"]) for w in windows])
     previous = None
     stopped = {}
+    replaced = set()
     checked, failures = _check_weeks(draft, payload)
     for attempt in range(2):
         if not failures:
@@ -267,6 +268,7 @@ def _batch(prompts, request, invoke, hits, evidence):
                 except InvalidOutline as exc:
                     stopped[index] = exc
             elif not attempt:
+                replaced.add(index)
                 try:
                     draft["weeks"][index] = _replace_week(request, index, error, checked, invoke)
                 except (InvalidOutline, ContextLimit) as exc:
@@ -280,6 +282,21 @@ def _batch(prompts, request, invoke, hits, evidence):
                 stopped.update({p[1]: exc for p in fields})
         checked, failures = _check_weeks(draft, payload)
         failures.update(stopped)
+
+    # 只修字段仍未通过时，给该周一次单独重排机会。不重复已经重排过的周。
+    for index, error in list(failures.items()) if retry_missing else ():
+        if index in replaced:
+            continue
+        try:
+            draft["weeks"][index] = _replace_week(request, index, error, checked, invoke)
+            verified, errors = _check_weeks(draft, payload)
+            if index in verified:
+                checked[index] = verified[index]
+                failures.pop(index)
+            else:
+                failures[index] = errors[index]
+        except (InvalidOutline, ContextLimit) as exc:
+            failures[index] = exc
 
     result = dict(status="draft", weeks=[], gaps=[])
     for index, window in enumerate(windows):
@@ -333,7 +350,7 @@ def _check_cycle(prompts, task, base, goals, invoke, notes, batches):
         notes.append("跨批趋势未完成模型核对，保留各周计算结果，交给全计划复核。")
 
 
-def build_weekly_plan(prompts, task, summary, calendar, evidence, invoke):
+def build_weekly_plan(prompts, task, summary, calendar, evidence, invoke, *, discard_failed=None):
     """跨阶段先合并日历。只向后提供上批末周摘要，任何失败都不把半成品标成成功。"""
     windows, calendars = _windows(calendar, task)
     phases = {phase["id"]: phase for phase, _ in calendar}
@@ -357,7 +374,7 @@ def build_weekly_plan(prompts, task, summary, calendar, evidence, invoke):
         window["work_only"] = True
         window["available_dates"] = [date.fromordinal(d).isoformat() for d in sorted(calendars[window["week"]])]
         window["race_days"] = race_timing(task["entries"], window["start"], window["end"], window["events_m"])
-    goals, sources, notes = [], [], []
+    goals, sources, notes, problems = [], [], [], []
     batches = 0
 
     def outcome(status, gaps):
@@ -390,20 +407,25 @@ def build_weekly_plan(prompts, task, summary, calendar, evidence, invoke):
                 groups.append(select_sources(prompts, queries))
         hits = merge_sources(groups)
         if not hits:
-            return outcome("insufficient", [f"第{pending[0]['week']}周缺少适用的训练依据"])
+            problems.extend(f"第{w['week']}周缺少适用的训练依据" for w in pending)
+            continue
         while pending:
             number = pending[0]["week"]
             previous = [{k: w[k] for k in ("week", "objective", "training_days", "hard_days", "total_goal_m")}
-                        for w in goals[-1:]]
+                        for w in goals[-1:] if w["week"] == number - 1]
             size, selected = min(3, len(pending)), list(hits)
             try:
                 request = prompts.prepare("weekly_plan", task=compact_task, hits=selected,
                     todo={"goal": "结合本周原文、历史与阶段制定整周正式跑量和训练方向，各目的具体用量留给每日排课。"},
                     data=dict(base, readiness=relevant, windows=pending[:size], previous_goals=previous))
                 evidence.append(list(selected))
-                result = _generate(prompts, request, invoke, selected, evidence, keep_partial=True)
+                result = _generate(prompts, request, invoke, selected, evidence, keep_partial=True, retry_missing=True)
             except (InvalidOutline, ContextLimit) as exc:
-                return outcome("insufficient", [f"第{number}周起：{exc}"])
+                problems.append(f"第{number}周起：{exc}")
+                if discard_failed:
+                    discard_failed(number)
+                del pending[:size]
+                continue
             if result["status"] == "draft":
                 notes.extend(f"第{number}周起：{gap}" for gap in result["gaps"])
             aliases = {}
@@ -434,9 +456,15 @@ def build_weekly_plan(prompts, task, summary, calendar, evidence, invoke):
                 destination = retained if index >= len(result["weeks"]) else goals
                 destination.append({**w, **row})
             if result["status"] != "draft":
-                return dict(outcome("insufficient", result["gaps"]), retained_weeks=retained)
+                # 保留同一批中通过检查的后续周，缺口不阻塞下一批。
+                goals.extend(retained)
+                problems.extend(result["gaps"] or [f"第{number}周起有未完成的目标"])
+                if discard_failed:
+                    discard_failed(number)
             batches += 1
             del pending[:size]
+    if problems:
+        return outcome("insufficient", problems)
     result = outcome("draft", [])
     _check_cycle(prompts, compact_task, base, goals, invoke, notes, batches)
     return result

@@ -47,7 +47,9 @@ function node<K extends keyof HTMLElementTagNameMap>(tag:K, value = "", style = 
 /** 每段时长保留零散秒数。 */
 function duration(seconds:number):string {
   const min = Math.floor(seconds / 60);
-  return (min ? min + " 分" : "") + (seconds % 60 ? seconds % 60 + " 秒" : "");
+  const rest = seconds % 60;
+  if (!min) return rest + " 秒";
+  return min + " 分钟" + (rest ? " " + rest + " 秒" : "");
 }
 
 /** 恢复方式由后端明确提供，不从训练目的推断。 */
@@ -148,13 +150,60 @@ function km(range:number[]):string {
   return [...new Set(range.map(m => Number((m/1000).toFixed(3))))].join("–") + " 公里";
 }
 
-/** 未交付的结果只包含阶段和进度，不能传入逐日课表渲染函数。 */
+/** 只读草稿只含日期和文字摘要，不能当作已复核的训练处方。 */
+interface PreviewWeek {
+  week:number; objective:string; problem?:string; training_count?:number;
+  days:{date:string; items:string[]}[];
+}
+
+/** 中断结果兼容没有逐周摘要的旧任务。 */
 export type Unfinished =
-  | {status:"incomplete"; stage:"outline"|"weekly_plan"|"daily_plan"; gaps:string[]; completed_weeks?:number}
+  | {status:"incomplete"; stage:"outline"|"weekly_plan"|"daily_plan"; gaps:string[]; completed_weeks?:number; preview_weeks?:PreviewWeek[]}
   | {status:"needs_review"; stage:"review"; start:string; end:string; weeks_count:number; checked_count:number; gaps:string[]};
 
-/** 只展示本次请求的原因，不提供未经复核的训练处方。 */
+/** 旧进度保存的是整行文字。仅转换旧版跑步组次格式，避免重新请求模型。 */
+function previewText(text:string):string {
+  return text.replace(/(\d+) 组 × (\d+) 趟 × (\d+) (秒|米)/g,
+    /** 保留多组或多趟的次数，距离仍按米显示。 */
+    (_, sets, reps, value, unit) => [
+      Number(sets) > 1 && sets + " 组", Number(reps) > 1 && reps + " 趟",
+      unit === "秒" ? duration(Number(value)) : value + " 米"
+    ].filter(Boolean).join(" × "));
+}
+
+/** 用真实日期展示已生成部分。空白日期不会被标为休息日。 */
+function renderPreview(root:HTMLElement, weeks:PreviewWeek[], gaps:string[]):void {
+  const missing = weeks.flatMap(w => w.days).filter(day => !day.items.length).length;
+  // 旧任务没有记录可读课数，避免将比赛、休息或不可训练日计为训练。
+  const counted = weeks.every(w => w.training_count !== undefined);
+  const count = weeks.reduce((sum, w) => sum + (w.training_count ?? 0), 0);
+  const title = node("strong", counted
+    ? (count ? "排课预览 · 含 " + count + " 堂训练" : "尚未排出可查看的训练课")
+    : "历史排课预览 · 请继续生成以更新课表");
+  const notice = node("p", "尚未通过完整检查，仅供查看，请勿照此训练。" +
+    (missing ? "其中 " + missing + " 天待补齐。" : ""), "plan-notice");
+  const list = weeks.map((week, index) => {
+    const panel = node("details", "", "plan-basis");
+    panel.open = index === 0;
+    panel.append(node("summary", "第 " + week.week + " 周 · " + week.objective + (week.problem ? " · 待核对" : "")));
+    if (week.problem) panel.append(node("p", week.problem, "plan-notice"));
+    for (const day of week.days) {
+      const row = node("p");
+      row.append(node("strong", day.date + "　"), node("span", day.items.map(previewText).join(" / ") || "待补齐"));
+      panel.append(row);
+    }
+    return panel;
+  });
+  const other = gaps.filter(g => !weeks.some(w => w.problem && g.startsWith("第" + w.week + "周：" + w.problem)));
+  root.replaceChildren(title, notice, ...list, ...other.map(g => node("p", g)));
+}
+
+/** 有排课记录就先展示，尚无逐日内容时显示未完成的步骤。 */
 export function renderUnfinished(root:HTMLElement, data:Unfinished):void {
+  if (data.status === "incomplete" && data.preview_weeks?.length) {
+    renderPreview(root, data.preview_weeks, data.gaps);
+    return;
+  }
   const stages = {outline:"训练大纲", weekly_plan:"周负荷规划", daily_plan:"每日排课"};
   const title = data.status === "needs_review" ? "草稿已生成，待核对" : "训练计划未生成完整";
   const detail = data.status === "needs_review"
