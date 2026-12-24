@@ -52,15 +52,3 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m racecoach knowledge build-vectors
 & $py -m racecoach knowledge search "分圈记录" --event 800
 ```
-
-## 5. 测试
-
-前两条在构建后即可执行，无需连接 MySQL 或大模型。第三条需要先启动默认独立实例，测试专用账号会创建并清理随机测试库。
-
-```powershell
-node --test tests/training_plan_ui.test.mjs
-& $py -m pytest -q tests/test_rrf.py tests/test_activity_period.py tests/test_plan_numbers.py tests/test_plan_pace.py tests/test_load_distribution.py tests/test_plan_repair.py
-& $py -m pytest -q tests/test_public_example.py tests/test_scaffold.py tests/test_knowledge_import.py
-```
-
-完整后端测试使用 `& $py -m pytest -q`。测试运行前请确认使用独立测试配置。外部 MySQL 需要单独配置 RACECOACH_TEST_CONFIG，详见[测试库初始化](../tests/conftest.py)。

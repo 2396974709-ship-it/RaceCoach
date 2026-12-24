@@ -61,7 +61,7 @@ instruction, payload = prompts.prepare(
 
 prepare 返回模型指令和 JSON 输入，调用本身不会发送请求。search 复用 MySQL 检索，先按项目查专项与背景，review=True 时按复核用途查询。复核须从实际课表生成新的查询，将结果传 independent，原引用传 hits。组装前检查原文、版本和权限，合并后最多八段。超过限制须缩小当前步骤，不能静默删掉关键依据。原文不随提示词缓存。
 
-阶段、文件和主题登记在 [skills.py](../application/skills.py)，输入字段及默认主题在 [training_plan.py](../application/training_plan.py)。修改后运行 tests/test_plan_prompts.py、tests/test_skill_prompts.py 和使用专用 MySQL 的 tests/test_knowledge_search.py。
+阶段、文件和主题登记在 [skills.py](../application/skills.py)，输入字段及默认主题在 [training_plan.py](../application/training_plan.py)。
 
 ## 聊天文件怎么配合
 
@@ -81,7 +81,6 @@ prepare 返回模型指令和 JSON 输入，调用本身不会发送请求。sea
 - [加载器](../application/skills.py)只读取内置文件。Markdown 和模型都不能添加工具或改变[授权范围](../application/agent_tools.py)。
 - 识别结果中的 `todo_plan` 可建议目标和步骤。缺计划的旧返回使用已登记的步骤。单课的 `facts` 保留可读文字，`fact_details` 用同一编号提供数值、单位、版本和缺失原因。复核同时兼容旧版 `reviews` 与新版 `data.reviews`，只接受唯一明确支持的结果。
 - 启用 INFO 日志可查任务编号、实际读取的文件、版本及内容摘要。加载器不记录用户原话、模型推理或训练原文。文件缺失、路径越界或说明不完整时停止相关流程，未经复核的草稿不会发布。
-- 在 Race 目录运行 `.\.venv\Scripts\python.exe -m pytest -q tests/test_skill_prompts.py`。测试使用内存中的样本，截取真实业务代码交给模型替身的请求，不需要数据库或 API 密钥。
 
 ## 版本对照
 

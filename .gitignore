@@ -4,7 +4,7 @@
 !.env.example
 *.ini
 !mysql.example.ini
-!pytest.ini
+/tests/
 /data/
 /evaluations/
 *.log
